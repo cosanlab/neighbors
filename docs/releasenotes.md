@@ -4,7 +4,8 @@
 - New `BPMF` model: Bayesian probabilistic matrix factorization ([Salakhutdinov & Mnih, 2008](https://www.cs.toronto.edu/~amnih/papers/bpmf.pdf)) trained via Gibbs sampling. It has no regularization hyper-parameters and provides per-prediction uncertainty through `.posterior_std`, `.predictive_std`, and `.prediction_interval()`
 - `BPMF.fit()` options: `temporal_order` puts a learned smoothness prior over time-points for time-series data, as an alternative to dilation that keeps the uncertainty estimates calibrated; `user_noise` learns a separate noise level for every user, available afterwards in `.user_noise_std`
 - `BPMF.slow_features()` summarizes a time-series fit as time courses ordered from slowest to fastest changing, with a timescale for each component and each user
-- New [model guide](models/bpmf.md) for `BPMF` describing the model, the math, and how to use it
+- New `BPTF` model: Bayesian probabilistic tensor factorization for users x items x contexts data, passed as a dictionary of users x items dataframes. `temporal_order` is available here too, for several measures rated over the same time-points
+- New [model guides](models/bpmf.md) for `BPMF` and `BPTF` describing the models, the math, and how to use them
 - Fix `KNN` raising `TypeError` on integer ratings when at least one item was rated by every user
 
 ## 0.2.1

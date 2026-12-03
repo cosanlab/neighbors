@@ -426,3 +426,117 @@ def bpmf_gibbs(
         "rmse_history": rmse_history,
         "alpha_history": alpha_history,
     }
+
+
+def bptf_gibbs(
+    R,
+    M,
+    n_factors,
+    n_samples,
+    burn_in,
+    rs,
+    beta0=2.0,
+    a0=1.0,
+    b0=1.0,
+    verbose=False,
+    temporal_order=None,
+):
+    """Gibbs sampler for Bayesian probabilistic tensor factorization: a CP decomposition of a users x contexts x items tensor with the same priors as `bpmf_gibbs`, following Xiong et al., 2010 without their temporal smoothness prior.
+
+    Conditional on the other two sets of factors, each set has the same Gaussian conditional as in the matrix case once the tensor is unfolded along that mode, so the sampler reuses `_sample_factors`. Each context gets its own observation precision.
+
+    Args:
+        R (np.ndarray): users x contexts x items standardized ratings, 0 where missing
+        M (np.ndarray): users x contexts x items binary mask
+        n_factors (int): number of latent factors
+        n_samples (int): number of posterior samples to keep
+        burn_in (int): number of initial sweeps to discard
+        rs (np.random.RandomState): random state
+        beta0 (float): strength of the prior on the factor means
+        a0 (float): shape of the Gamma prior on the observation precisions
+        b0 (float): rate of the Gamma prior on the observation precisions
+        temporal_order (None/int): None treats items as exchangeable. 1 or 2 treats them as equally spaced time-points with a smoothness prior of that order on the item factors, shared by all contexts; see `_TemporalPrior`
+        verbose (bool): print progress
+
+    Returns:
+        dict: posterior mean and variance of the predictions, posterior mean factors, mean noise variance per context, and per-sweep training RMSE
+    """
+
+    n_users, n_contexts, n_items = R.shape
+    d = n_factors
+
+    def unfold(X, mode):
+        return np.ascontiguousarray(np.moveaxis(X, mode, 0).reshape(X.shape[mode], -1))
+
+    def khatri_rao(A, B):
+        return (A[:, None, :] * B[None, :, :]).reshape(-1, d)
+
+    R_modes = [unfold(R, mode) for mode in range(3)]
+    n_obs = M.sum(axis=(0, 2))
+    U = 0.1 * rs.standard_normal((n_users, d))
+    T = 0.1 * rs.standard_normal((n_contexts, d)) + 1.0
+    V = 0.1 * rs.standard_normal((n_items, d))
+    alpha = np.ones(n_contexts)
+    temporal = (
+        None if temporal_order is None else _TemporalPrior(n_items, d, temporal_order)
+    )
+
+    pred_sum, pred_sq_sum = np.zeros(R.shape), np.zeros(R.shape)
+    U_sum, T_sum, V_sum = np.zeros_like(U), np.zeros_like(T), np.zeros_like(V)
+    noise_var_sum = np.zeros(n_contexts)
+    total = burn_in + n_samples
+    rmse_history = np.zeros(total)
+
+    for this_iter in range(total):
+        W = M * alpha[None, :, None]
+        W_modes = [unfold(W, mode) for mode in range(3)]
+
+        mean, precision = _sample_normal_wishart(U, beta0, d, rs)
+        U = _sample_factors(
+            R_modes[0], W_modes[0], khatri_rao(T, V), mean, precision, rs
+        )
+        mean, precision = _sample_normal_wishart(T, beta0, d, rs)
+        T = _sample_factors(
+            R_modes[1], W_modes[1], khatri_rao(U, V), mean, precision, rs
+        )
+        if temporal is None:
+            mean, precision = _sample_normal_wishart(V, beta0, d, rs)
+            V = _sample_factors(
+                R_modes[2], W_modes[2], khatri_rao(U, T), mean, precision, rs
+            )
+        else:
+            # Each (user, context) pair is one series over time whose loading on the time-point factors is the product of its user and context vectors
+            precision = temporal.sample_precision(V, rs)
+            V = temporal.sample_factors(
+                R_modes[2], W_modes[2], khatri_rao(U, T), precision, rs
+            )
+
+        pred = np.einsum("id,kd,jd->ikj", U, T, V)
+        sse = np.sum(M * (R - pred) ** 2, axis=(0, 2))
+        alpha = rs.gamma(a0 + n_obs / 2, 1.0 / (b0 + sse / 2))
+        rmse_history[this_iter] = np.sqrt(sse.sum() / n_obs.sum())
+
+        if this_iter >= burn_in:
+            pred_sum += pred
+            pred_sq_sum += pred**2
+            U_sum += U
+            T_sum += T
+            V_sum += V
+            noise_var_sum += 1.0 / alpha
+
+        if verbose and this_iter > 0 and this_iter % 50 == 0:
+            phase = "burn-in" if this_iter < burn_in else "sampling"
+            print(
+                f"Iter: {this_iter} ({phase})  Train RMSE (std units): {rmse_history[this_iter]:.4f}"
+            )
+
+    pred_mean = pred_sum / n_samples
+    return {
+        "pred_mean": pred_mean,
+        "pred_var": np.maximum(pred_sq_sum / n_samples - pred_mean**2, 0.0),
+        "noise_var": noise_var_sum / n_samples,
+        "U": U_sum / n_samples,
+        "T": T_sum / n_samples,
+        "V": V_sum / n_samples,
+        "rmse_history": rmse_history,
+    }

@@ -24,6 +24,7 @@ nav:
       - 3) Working with Time-Series: examples/timeseries-data
   - Model Guides:
       - Bayesian Matrix Factorization (BPMF): models/bpmf.md
+      - Bayesian Tensor Factorization (BPTF): models/bptf.md
   - Contributing to Development: development.md
   - Release Notes: releasenotes.md
   - API Reference:
@@ -33,6 +34,7 @@ nav:
           - NNMF_mult: api/nmf_m.md
           - NNMF_sgd: api/nmf_s.md
           - BPMF: api/bpmf.md
+          - BPTF: api/bptf.md
       - neighbors.utils: api/utils.md
 plugins:
   - search
