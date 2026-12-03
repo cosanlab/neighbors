@@ -1,5 +1,8 @@
 # Release Notes
 
+## Unreleased
+- Fix `KNN` raising `TypeError` on integer ratings when at least one item was rated by every user
+
 ## 0.2.1
 - `NNMF_mult` and `NNMF_sgd` `.fit()` accept a new `clip_range=(min, max)` argument to clip predictions to an explicit rating scale instead of the observed min/max, which matters when the observed ratings don't span the full scale
 - Fix `NNMF_mult` treating missing (held-out) entries as observed zeros during multiplicative updating. Only the numerators of the update were masked; the denominators used the full reconstruction, so the model was also fitting the zeros in place of missing values and dragging held-out predictions toward zero. Both denominators now use the masked reconstruction following [Zhu (2016)](https://arxiv.org/pdf/1612.06037.pdf), and the training error is computed over observed entries only. **Note:** `NNMF_mult` results will differ (substantially more accurate on held-out data) from previous versions

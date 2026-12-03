@@ -153,7 +153,8 @@ class KNN(Base):
 
         """
 
-        predictions = self.masked_data.copy()
+        # Cast to float because an item that every user rated has no NaNs, so with integer ratings its column stays integer and cannot hold predictions
+        predictions = self.masked_data.astype(float)
 
         for row_idx, _ in self.masked_data.iterrows():
             user_prediction_error = False

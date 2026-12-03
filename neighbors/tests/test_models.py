@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from neighbors import KNN, Base, Mean, NNMF_mult, NNMF_sgd
+from neighbors import KNN, Base, Mean, NNMF_mult, NNMF_sgd, create_sparse_mask
 
 
 def verify_fit(fit_kwargs):
@@ -406,3 +406,15 @@ def test_nmf_sgd(model, dilate_by_nsamples, n_mask_items, n_factors, n_iteration
     # Smoke test for plotting learning curves
     model.plot_learning()
     plt.close("all")
+
+
+def test_knn_integer_ratings_with_fully_observed_item():
+    """With integer ratings, an item that every user rated keeps an integer column after masking. Predictions for it are floats and should not raise"""
+    rng = np.random.RandomState(0)
+    data = pd.DataFrame(rng.randint(0, 100, size=(20, 10)))
+    mask = create_sparse_mask(data, 0.3, random_state=0)
+    mask.iloc[:, 0] = True
+    model = KNN(data, mask=mask, verbose=False)
+    model.fit()
+    assert model.predictions.notnull().all().all()
+    assert all(dtype.kind == "f" for dtype in model.predictions.dtypes)
