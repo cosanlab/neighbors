@@ -54,5 +54,6 @@ Currently supported algorithms include:
 - `NNMF_mult` - non-negative matrix factorization trained via multiplicative updating
 - `NNMF_sgd` - non-negative matrix factorization trained via stochastic gradient descent
 - `BPMF` - Bayesian probabilistic matrix factorization trained via Gibbs sampling, which needs no regularization tuning and returns an uncertainty estimate for every prediction
+- `BPTF` - Bayesian probabilistic tensor factorization for users x items x contexts data, e.g. the same users rating the same items on several scales
 
 By default both `NNMF` models clip their predictions to the range of the observed ratings, since matrix factorization (and especially the unconstrained bias terms in `NNMF_sgd`) can otherwise produce predictions outside that range (e.g. negative values despite all-positive ratings). This is the same approach the [Surprise](https://surpriselib.com/) package takes when making predictions, and can be disabled with `.fit(clip_predictions=False)`. If the observed ratings don't span the full rating scale (e.g. no one used the top of a 1-5 scale), pass the scale explicitly with `.fit(clip_range=(1, 5))`.

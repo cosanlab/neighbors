@@ -15,6 +15,7 @@ import pytest
 
 from neighbors import (
     BPMF,
+    BPTF,
     KNN,
     Base,
     Mean,
@@ -675,3 +676,154 @@ def test_bpmf_slow_features():
 
     # Defaults keep enough components to explain the requested variance
     assert model.slow_features(variance=0.9)["components"]["variance"].sum() >= 0.9
+
+
+def simulate_tensor(
+    n_users=40,
+    n_contexts=3,
+    n_items=50,
+    rank=3,
+    noise_std=0.5,
+    scales=(1, 10, 100),
+    seed=0,
+):
+    """Rank-`rank` CP tensor plus Gaussian noise, with each context on a different scale. Returns a dict of users x items dataframes and the true noise SD per context"""
+    rng = np.random.RandomState(seed)
+    U, T, V = (rng.normal(size=(n, rank)) for n in (n_users, n_contexts, n_items))
+    signal = np.einsum("id,kd,jd->ikj", U, T, V)
+    scales = np.array(scales, dtype=float)[None, :, None]
+    X = (signal + rng.normal(scale=noise_std, size=signal.shape)) * scales + 3 * scales
+    data = {f"context{k}": pd.DataFrame(X[:, k, :]) for k in range(n_contexts)}
+    return data, noise_std * scales.ravel()
+
+
+def test_bptf_fit_and_layout():
+    """BPTF accepts a dict of dataframes or the equivalent wide dataframe and exposes the same interface as the other models"""
+    data, _ = simulate_tensor()
+    model = BPTF(data, n_mask_items=0.5, random_state=0, verbose=False)
+    assert (model.n_users, model.n_contexts, model.n_items) == (40, 3, 50)
+    assert model.data.shape == (40, 150)
+    assert model.contexts == ["context0", "context1", "context2"]
+    for context, frame in data.items():
+        np.testing.assert_array_equal(model.data[context].to_numpy(), frame.to_numpy())
+
+    model.fit(n_factors=3, n_samples=20, burn_in=10)
+    assert model.is_fit
+    assert model.predictions.shape == model.data.shape
+    assert model.user_vecs.shape == (40, 3)
+    assert model.item_vecs.shape == (3, 50)
+    assert model.context_vecs.shape == (3, 3)
+    assert list(model.noise_std.index) == model.contexts
+    assert "n_contexts=3" in repr(model)
+    verify_results(model.summary(), model)
+    verify_transform(model)
+    model.plot_predictions()
+    model.plot_learning()
+    plt.close("all")
+    for metric in ["rmse", "mse", "mae", "correlation"]:
+        scores = model.score_by_context(metric)
+        assert list(scores.index) == model.contexts
+        assert scores.notnull().all()
+
+    # Predictions are clipped to each context's own observed range
+    observed = model.data[model.mask]
+    for context in model.contexts:
+        assert model.predictions[context].min().min() >= observed[context].min().min()
+        assert model.predictions[context].max().max() <= observed[context].max().max()
+
+    # The wide layout round-trips as input, with a mask in either layout
+    for mask in [model.mask, {c: model.mask[c] for c in model.contexts}]:
+        again = BPTF(model.data, mask=mask, random_state=0, verbose=False)
+        again.random_state = np.random.RandomState(5)
+        model.random_state = np.random.RandomState(5)
+        again.fit(n_factors=3, n_samples=20, burn_in=10)
+        model.fit(n_factors=3, n_samples=20, burn_in=10)
+        np.testing.assert_array_equal(
+            again.predictions.to_numpy(), model.predictions.to_numpy()
+        )
+
+
+def test_bptf_validates_input():
+    data, _ = simulate_tensor()
+    with pytest.raises(ValueError, match="same users and items"):
+        BPTF({**data, "extra": data["context0"].iloc[:, :-1]}, verbose=False)
+    with pytest.raises(ValueError, match="same users and items"):
+        BPTF({**data, "extra": data["context0"].iloc[:-1]}, verbose=False)
+    with pytest.raises(ValueError, match="dictionary of users x items"):
+        BPTF(data["context0"], verbose=False)
+    with pytest.raises(ValueError, match="same users, contexts, and items"):
+        mask = {c: frame.notnull() for c, frame in data.items() if c != "context0"}
+        BPTF(data, mask=mask, verbose=False)
+    model = BPTF(data, n_mask_items=0.5, random_state=0, verbose=False)
+    model.fit(n_samples=5, burn_in=5)
+    assert model.n_factors == 20
+    with pytest.raises(NotImplementedError, match="dilation"):
+        model.fit(dilate_by_nsamples=2)
+    with pytest.raises(TypeError, match="n_factors"):
+        model.fit(n_factors=0)
+    unmasked = BPTF(data, verbose=False)
+    with pytest.raises(ValueError, match="dense matrix"):
+        unmasked.fit()
+
+
+def test_bptf_recovers_known_structure():
+    """On a CP tensor with known noise the model should estimate each context's noise, give calibrated intervals, and beat fitting each context separately"""
+    data, noise_std = simulate_tensor()
+    model = BPTF(data, n_mask_items=0.7, random_state=0, verbose=False)
+    model.fit(n_factors=3, clip_predictions=False)
+
+    np.testing.assert_allclose(model.noise_std.to_numpy(), noise_std, rtol=0.15)
+
+    missing = ~model.mask.to_numpy()
+    actual = model.data.to_numpy()
+    lower, upper = model.prediction_interval(level=0.95)
+    covered = (actual >= lower.to_numpy()) & (actual <= upper.to_numpy())
+    assert 0.92 < covered[missing].mean() < 0.98
+
+    tensor_rmse = model.score_by_context("rmse")
+    for context in model.contexts:
+        separate = BPMF(
+            data[context], mask=model.mask[context], random_state=0, verbose=False
+        )
+        separate.fit(n_factors=3, clip_predictions=False)
+        assert tensor_rmse[context] < separate.score("rmse").mean()
+
+
+def test_bptf_temporal_prior():
+    """When items are time-points with smooth shared time courses, the temporal prior recovers the underlying ratings better than treating time-points as exchangeable, with calibrated intervals"""
+    rng = np.random.RandomState(0)
+    n_users, n_contexts, n_times, rank = 30, 4, 200, 3
+    courses = np.cumsum(rng.normal(size=(n_times, rank)), axis=0)
+    courses = (courses - courses.mean(axis=0)) / courses.std(axis=0)
+    signal = np.einsum(
+        "id,kd,jd->ikj",
+        rng.normal(size=(n_users, rank)),
+        rng.normal(size=(n_contexts, rank)),
+        courses,
+    )
+    signal = signal / signal.std()
+    ratings = signal + 0.5 * rng.normal(size=signal.shape)
+    data = {f"c{k}": pd.DataFrame(ratings[:, k]) for k in range(n_contexts)}
+    truth = signal.reshape(n_users, -1)
+
+    plain = BPTF(data, n_mask_items=0.9, random_state=0, verbose=False)
+    plain.fit(n_factors=8, clip_predictions=False)
+    missing = ~plain.mask.to_numpy()
+
+    def signal_rmse(model):
+        return np.sqrt(np.mean((model.predictions.to_numpy() - truth)[missing] ** 2))
+
+    for order in [1, 2]:
+        smooth = BPTF(data, mask=plain.mask, random_state=0, verbose=False)
+        smooth.fit(n_factors=8, temporal_order=order, clip_predictions=False)
+        assert smooth.temporal_order == order
+        assert signal_rmse(smooth) < 0.75 * signal_rmse(plain)
+        lower, upper = smooth.prediction_interval(level=0.95)
+        actual = smooth.data.to_numpy()
+        covered = (actual >= lower.to_numpy()) & (actual <= upper.to_numpy())
+        assert 0.92 < covered[missing].mean() < 0.98
+        # Each context's noise level is recovered
+        assert np.allclose(smooth.noise_std, 0.5, atol=0.08)
+
+    with pytest.raises(ValueError):
+        BPTF(data, n_mask_items=0.5, verbose=False).fit(temporal_order=3)
