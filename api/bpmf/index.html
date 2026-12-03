@@ -1,0 +1,1911 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A Python package to perform collaborative filtering on social and emotion datasets">
+      
+      
+      
+        <link rel="canonical" href="https://cosanlab.github.io/neighbors/api/bpmf/">
+      
+      
+        <link rel="prev" href="../nmf_s/">
+      
+      
+        <link rel="next" href="../utils/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>BPMF - neighbors</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+  
+  
+
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-1N98SJ70M6"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-1N98SJ70M6",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-1N98SJ70M6",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+  
+    <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
+  
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#neighborsmodelsbpmf" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="neighbors" class="md-header__button md-logo" aria-label="neighbors" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            neighbors
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              BPMF
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/cosanlab/neighbors" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cosanlab/neighbors
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="neighbors" class="md-nav__button md-logo" aria-label="neighbors" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    neighbors
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/cosanlab/neighbors" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cosanlab/neighbors
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/dense-data" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1) Working with Dense Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/sparse-data" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2) Working with Sparse Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/timeseries-data" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3) Working with Time-Series
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Model Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/bpmf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bayesian Matrix Factorization (BPMF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing to Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releasenotes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release Notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6_1" id="__nav_6_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    neighbors.models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    neighbors.models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mean/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mean
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../knn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KNN
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nmf_m/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NNMF_mult
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nmf_s/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NNMF_sgd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BPMF
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BPMF
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        neighbors.models.BPMF
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF.__init__" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        __init__()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF.fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fit()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF.prediction_interval" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        prediction_interval()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF.slow_features" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        slow_features()
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    neighbors.utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        neighbors.models.BPMF
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF.__init__" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        __init__()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF.fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fit()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF.prediction_interval" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        prediction_interval()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.models.BPMF.slow_features" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        slow_features()
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="neighborsmodelsbpmf">neighbors.models.BPMF</h1>
+
+
+  <div class="doc doc-object doc-class">
+
+<a id="neighbors.models.BPMF"></a>
+    <div class="doc doc-contents first">
+
+      <p>Bayesian probabilistic matrix factorization decomposes a users x items matrix into user and item factors like the <code>NNMF</code> models, but places priors on the factors and averages predictions over posterior samples instead of returning a single point estimate.</p>
+<p>This has two practical consequences. The amount of regularization is learned from the data, so there are no regularization hyper-parameters to tune and fitting more factors than the data support is far less harmful. And every prediction comes with an uncertainty estimate, available after fitting in <code>.posterior_std</code>, <code>.predictive_std</code>, and via <code>.prediction_interval()</code>.</p>
+<p>Training is performed via Gibbs sampling following Salakhutdinov &amp; Mnih, 2008: https://www.cs.toronto.edu/~amnih/papers/bpmf.pdf, with two differences: ratings are standardized internally, and the observation noise is sampled rather than fixed so the model adapts to any rating scale.</p>
+<p><strong>Note</strong>: the uncertainty estimates assume every training rating is an independent observation. Fitting with <code>dilate_by_nsamples</code> breaks that assumption, because dilation fills in neighbouring time-points with copies of the observed ratings. Predictions still benefit from dilation, but the intervals become too narrow, increasingly so with larger dilation.</p>
+<p>Unlike the <code>NNMF</code> models, factors are not constrained to be non-negative, <code>random_state</code> fully controls the fit, and there is no convergence criterion: the sampler always runs <code>burn_in + n_samples</code> sweeps.</p>
+
+        <details class="quote">
+          <summary>Source code in <code>neighbors/models.py</code></summary>
+          <div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">BPMF</span><span class="p">(</span><span class="n">BaseNMF</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Bayesian probabilistic matrix factorization decomposes a users x items matrix into user and item factors like the `NNMF` models, but places priors on the factors and averages predictions over posterior samples instead of returning a single point estimate.</span>
+
+<span class="sd">    This has two practical consequences. The amount of regularization is learned from the data, so there are no regularization hyper-parameters to tune and fitting more factors than the data support is far less harmful. And every prediction comes with an uncertainty estimate, available after fitting in `.posterior_std`, `.predictive_std`, and via `.prediction_interval()`.</span>
+
+<span class="sd">    Training is performed via Gibbs sampling following Salakhutdinov &amp; Mnih, 2008: https://www.cs.toronto.edu/~amnih/papers/bpmf.pdf, with two differences: ratings are standardized internally, and the observation noise is sampled rather than fixed so the model adapts to any rating scale.</span>
+
+<span class="sd">    **Note**: the uncertainty estimates assume every training rating is an independent observation. Fitting with `dilate_by_nsamples` breaks that assumption, because dilation fills in neighbouring time-points with copies of the observed ratings. Predictions still benefit from dilation, but the intervals become too narrow, increasingly so with larger dilation.</span>
+
+<span class="sd">    Unlike the `NNMF` models, factors are not constrained to be non-negative, `random_state` fully controls the fit, and there is no convergence criterion: the sampler always runs `burn_in + n_samples` sweeps.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="kc">None</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Args:</span>
+<span class="sd">            data (pd.DataFrame): users x items dataframe</span>
+<span class="sd">            mask (pd.DataFrame, optional): A boolean dataframe used to split the data into 'observed' and 'missing' datasets. Defaults to None.</span>
+<span class="sd">            n_mask_items (int/float, optional): number of items to mask out, while the rest are treated as observed; Defaults to None.</span>
+<span class="sd">            random_state (None, int, RandomState): a seed or random state used for all internal random operations, including the sampler. Passing None will generate a new random seed. Default None.</span>
+<span class="sd">            verbose (bool; optional): print any initialization warnings; Default True</span>
+
+<span class="sd">        """</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">data</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="n">random_state</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_factors</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">posterior_std</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">predictive_std</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__repr__</span><span class="p">()[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">, n_factors=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_factors</span><span class="si">}</span><span class="s2">)"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">n_samples</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
+        <span class="n">burn_in</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+        <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">temporal_order</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">user_noise</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Fit a Bayesian probabilistic matrix factorization model using Gibbs sampling.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            n_factors (int, optional): number of factors to learn. Defaults to None which, like the `NNMF` models, uses all factors (the smaller of the number of users and items), but capped at 50 because the cost of each sweep grows with the cube of the number of factors. Surplus factors are shrunk by the priors, so they cost time rather than accuracy.</span>
+<span class="sd">            n_samples (int, optional): number of posterior samples to average over. Defaults to 200.</span>
+<span class="sd">            burn_in (int, optional): number of initial sweeps to discard before collecting samples. Defaults to 100.</span>
+<span class="sd">            verbose (bool, optional): print information about sampling. Defaults to False.</span>
+<span class="sd">            dilate_by_nsamples (int, optional): How many items to dilate by prior to training. Defaults to None.</span>
+<span class="sd">            clip_predictions (bool, optional): clip predictions to the rating range. Defaults to True.</span>
+<span class="sd">            clip_range (tuple, optional): explicit (min, max) bounds to clip to, e.g. the full rating scale. Defaults to None which uses the min and max of the observed (training) ratings.</span>
+<span class="sd">            temporal_order (int, optional): for time-series data whose items are equally spaced time-points. 1 gives neighbouring time-points similar factors (a random walk); 2 makes factors change at a similar rate from one time-point to the next, which is smoother. The amount of smoothing is learned from the data. This is an alternative to `dilate_by_nsamples` that does not create extra training data. Defaults to None which treats items as exchangeable.</span>
+<span class="sd">            user_noise (bool, optional): learn a separate noise level for every user rather than one shared value. Each user's noise is estimated as a deviation from a group-level distribution, so users with few ratings are pulled toward the group. Users with noisier ratings then count for less when learning about items, and their predictions get wider intervals. Per-user estimates are available afterwards in `.user_noise_std`. Defaults to False.</span>
+<span class="sd">        """</span>
+
+        <span class="c1"># Call parent fit which acts as a guard for non-masked data</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+
+        <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">))</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_items</span> <span class="ow">and</span> <span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_users</span><span class="p">))</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="s2">"n_factors must be a positive integer &lt; number of items and users"</span>
+            <span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"n_samples"</span><span class="p">,</span> <span class="n">n_samples</span><span class="p">),</span> <span class="p">(</span><span class="s2">"burn_in"</span><span class="p">,</span> <span class="n">burn_in</span><span class="p">)]:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="p">(</span>
+                <span class="mi">1</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"n_samples"</span> <span class="k">else</span> <span class="mi">0</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer (n_samples &gt; 0)"</span>
+                <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">n_factors</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">n_factors</span> <span class="o">=</span> <span class="nb">min</span><span class="p">([</span><span class="mi">50</span><span class="p">,</span> <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span><span class="p">])</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_factors</span> <span class="o">=</span> <span class="n">n_factors</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_samples</span> <span class="o">=</span> <span class="n">n_samples</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">burn_in</span> <span class="o">=</span> <span class="n">burn_in</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_clipping</span><span class="p">(</span><span class="n">clip_predictions</span><span class="p">,</span> <span class="n">clip_range</span><span class="p">)</span>
+
+        <span class="c1"># Perform dilation if requested</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dilate_mask</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">dilate_by_nsamples</span><span class="p">)</span>
+
+        <span class="c1"># Standardize the training ratings so the priors mean the same thing on any rating scale</span>
+        <span class="n">X</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_center</span> <span class="o">=</span> <span class="n">X</span><span class="p">[</span><span class="n">M</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="n">X</span><span class="p">[</span><span class="n">M</span><span class="p">]</span><span class="o">.</span><span class="n">std</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span> <span class="o">=</span> <span class="n">scale</span> <span class="k">if</span> <span class="n">scale</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">1.0</span>
+        <span class="n">R</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="p">(</span><span class="n">X</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_center</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">temporal_order</span> <span class="o">=</span> <span class="n">temporal_order</span>
+
+        <span class="n">out</span> <span class="o">=</span> <span class="n">bpmf_gibbs</span><span class="p">(</span>
+            <span class="n">R</span><span class="p">,</span>
+            <span class="n">M</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
+            <span class="n">n_factors</span><span class="p">,</span>
+            <span class="n">n_samples</span><span class="p">,</span>
+            <span class="n">burn_in</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="p">,</span>
+            <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
+            <span class="n">temporal_order</span><span class="o">=</span><span class="n">temporal_order</span><span class="p">,</span>
+            <span class="n">user_noise</span><span class="o">=</span><span class="n">user_noise</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="c1"># Save outputs to model, converting back to the original rating scale</span>
+        <span class="c1"># Factors are oriented like NNMF_sgd: user x factor, factor x item</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">user_vecs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">item_vecs</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"U"</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s2">"V"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"pred_mean"</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_center</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">noise_std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"noise_var"</span><span class="p">]))</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">user_noise_std</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"noise_var"</span><span class="p">])</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span><span class="p">,</span>
+                <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span>
+                <span class="n">name</span><span class="o">=</span><span class="s2">"noise_std"</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">user_noise</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">noise_precision_history</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"alpha_history"</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">error_history</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"rmse_history"</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_range</span>
+        <span class="n">train_error</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">-</span> <span class="n">X</span><span class="p">)[</span><span class="n">M</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_norm_rmse</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">train_error</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_range</span>
+        <span class="c1"># There is no convergence criterion for a sampler; inspect .plot_learning() instead</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">converged</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="n">posterior_std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"pred_var"</span><span class="p">])</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span>
+        <span class="n">noise_var</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"noise_var"</span><span class="p">],</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">predictive_std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"pred_var"</span><span class="p">]</span> <span class="o">+</span> <span class="n">noise_var</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">posterior_std</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+            <span class="n">posterior_std</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">predictive_std</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+            <span class="n">predictive_std</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n\t</span><span class="s2">Final Norm Error: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">_norm_rmse</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="si">}</span><span class="s2">%"</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\t</span><span class="s2">Estimated noise SD: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">noise_std</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_predict</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_fit</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_predict</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Predict users' missing items using the posterior mean over Gibbs samples"""</span>
+
+        <span class="n">predictions</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_predictions</span><span class="p">:</span>
+            <span class="n">predictions</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clip_predictions</span><span class="p">(</span><span class="n">predictions</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">predictions</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+            <span class="n">predictions</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">slow_features</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_components</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">variance</span><span class="o">=</span><span class="mf">0.99</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Summarize the timescales in a fitted model of time-series data, where the items are consecutive time-points, using slow feature analysis (Wiskott &amp; Sejnowski, 2002).</span>
+
+<span class="sd">        The model's predicted rating curves are re-expressed as a set of uncorrelated, unit-variance time courses ordered from the slowest changing to the fastest. Unlike `.item_vecs`, whose factors can be mixed arbitrarily without changing the predictions, these are computed from the predictions themselves, so they are a property of the fit. Most useful after fitting with `temporal_order`, which removes rating noise from the predicted curves; with noisy curves every component looks faster than it is.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            n_components (int, optional): number of time courses to return. Defaults to None which keeps as many as are needed to explain `variance` of the predicted curves.</span>
+<span class="sd">            variance (float, optional): proportion of the variance in the predicted curves to keep when `n_components` is None. Defaults to 0.99.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            dict: with keys</span>
+<span class="sd">                'features': time-points x components dataframe of time courses, slowest first</span>
+<span class="sd">                'components': per-component summary; 'autocorrelation' is the correlation between neighbouring time-points, 'timescale' is the number of time-points over which that correlation decays to 1/e, and 'variance' is the share of variance in the predicted curves it carries</span>
+<span class="sd">                'weights': users x components dataframe; each user's predicted curve is their mean plus their weights times the features</span>
+<span class="sd">                'users': per-user summary of how slowly their own predicted curve changes, with the same 'autocorrelation' and 'timescale' columns, plus 'slow_share', the share of their curve's variance carried by the slower half of the components</span>
+<span class="sd">        """</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_fit</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Model must be fit before computing slow features"</span><span class="p">)</span>
+
+        <span class="n">curves</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">n_times</span> <span class="o">=</span> <span class="n">curves</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">sing</span><span class="p">,</span> <span class="n">vt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">curves</span><span class="p">,</span> <span class="n">full_matrices</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">explained</span> <span class="o">=</span> <span class="n">sing</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">sing</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n_components</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">n_components</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">explained</span><span class="p">),</span> <span class="n">variance</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">n_components</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_components</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">sing</span> <span class="o">&gt;</span> <span class="n">sing</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="mf">1e-8</span><span class="p">)))</span>
+        <span class="c1"># Unit-variance, uncorrelated time courses spanning the predicted curves</span>
+        <span class="n">white</span> <span class="o">=</span> <span class="n">vt</span><span class="p">[:</span><span class="n">n_components</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n_times</span><span class="p">)</span>
+        <span class="n">steps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">white</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">slowness</span><span class="p">,</span> <span class="n">rotation</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigh</span><span class="p">(</span><span class="n">steps</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">steps</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">))</span>
+        <span class="n">features</span> <span class="o">=</span> <span class="n">white</span> <span class="o">@</span> <span class="n">rotation</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">curves</span> <span class="o">@</span> <span class="n">features</span> <span class="o">/</span> <span class="n">n_times</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="n">mean_sq_step</span><span class="p">):</span>
+            <span class="c1"># For a unit-variance series the mean squared step is 2 * (1 - lag-1 autocorrelation)</span>
+            <span class="n">autocorr</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">mean_sq_step</span> <span class="o">/</span> <span class="mi">2</span>
+            <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+                <span class="n">timescale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">autocorr</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">autocorr</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">autocorr</span><span class="p">,</span> <span class="n">timescale</span>
+
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"slow_</span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_components</span><span class="p">)]</span>
+        <span class="n">autocorr</span><span class="p">,</span> <span class="n">timescale</span> <span class="o">=</span> <span class="n">describe</span><span class="p">(</span><span class="n">slowness</span><span class="p">)</span>
+        <span class="n">components</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"autocorrelation"</span><span class="p">:</span> <span class="n">autocorr</span><span class="p">,</span>
+                <span class="s2">"timescale"</span><span class="p">:</span> <span class="n">timescale</span><span class="p">,</span>
+                <span class="s2">"variance"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">weights</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">curves</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">n_times</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="n">index</span><span class="o">=</span><span class="n">names</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">weights</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">user_autocorr</span><span class="p">,</span> <span class="n">user_timescale</span> <span class="o">=</span> <span class="n">describe</span><span class="p">(</span><span class="n">weights</span><span class="o">**</span><span class="mi">2</span> <span class="o">@</span> <span class="n">slowness</span> <span class="o">/</span> <span class="n">kept</span><span class="p">)</span>
+        <span class="n">users</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"autocorrelation"</span><span class="p">:</span> <span class="n">user_autocorr</span><span class="p">,</span>
+                <span class="s2">"timescale"</span><span class="p">:</span> <span class="n">user_timescale</span><span class="p">,</span>
+                <span class="s2">"slow_share"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">weights</span><span class="p">[:,</span> <span class="p">:</span> <span class="p">(</span><span class="n">n_components</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                <span class="o">/</span> <span class="n">kept</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"features"</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">names</span><span class="p">),</span>
+            <span class="s2">"components"</span><span class="p">:</span> <span class="n">components</span><span class="p">,</span>
+            <span class="s2">"weights"</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">names</span><span class="p">),</span>
+            <span class="s2">"users"</span><span class="p">:</span> <span class="n">users</span><span class="p">,</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">prediction_interval</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"predictive"</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Get an interval around each prediction using a normal approximation to the posterior.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            level (float, optional): probability mass the interval should cover. Defaults to 0.95.</span>
+<span class="sd">            kind (str, optional): 'predictive' for where a new rating is expected to fall, which includes rating noise, or 'posterior' for uncertainty about the underlying noise-free rating. Defaults to 'predictive'.</span>
+
+<span class="sd">        **Note**: 'predictive' intervals are well calibrated regardless of `n_factors`. 'posterior' intervals are only calibrated when `n_factors` is close to the true number of factors. With surplus factors some rating noise is attributed to the factors, which makes 'posterior' intervals wider than they should be.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            tuple: (lower, upper) user x item dataframes, clipped the same way as the predictions</span>
+<span class="sd">        """</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_fit</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Model has not been fit!"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">level</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"level must be between 0 and 1"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"predictive"</span><span class="p">,</span> <span class="s2">"posterior"</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"kind must be one of 'predictive' or 'posterior'"</span><span class="p">)</span>
+
+        <span class="n">std</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictive_std</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"predictive"</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">posterior_std</span>
+        <span class="n">half_width</span> <span class="o">=</span> <span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.5</span> <span class="o">+</span> <span class="n">level</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">std</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+        <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">-</span> <span class="n">half_width</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">+</span> <span class="n">half_width</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_predictions</span><span class="p">:</span>
+            <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clip_predictions</span><span class="p">(</span><span class="n">lower</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clip_predictions</span><span class="p">(</span><span class="n">upper</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
+            <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">arr</span> <span class="ow">in</span> <span class="p">(</span><span class="n">lower</span><span class="p">,</span> <span class="n">upper</span><span class="p">)</span>
+        <span class="p">)</span>
+</code></pre></div>
+        </details>
+
+
+
+  <div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+  <div class="doc doc-object doc-method">
+
+
+
+<h2 id="neighbors.models.BPMF.__init__" class="doc doc-heading">
+<code class="highlight language-python"><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+  <span class="doc doc-properties">
+      <small class="doc doc-property doc-property-special"><code>special</code></small>
+  </span>
+
+</h2>
+
+    <div class="doc doc-contents ">
+
+
+<p><strong>Parameters:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Description</th>
+      <th>Default</th>
+    </tr>
+  </thead>
+  <tbody>
+      <tr>
+        <td><code>data</code></td>
+        <td><code>pd.DataFrame</code></td>
+        <td><p>users x items dataframe</p></td>
+        <td><em>required</em></td>
+      </tr>
+      <tr>
+        <td><code>mask</code></td>
+        <td><code>pd.DataFrame</code></td>
+        <td><p>A boolean dataframe used to split the data into 'observed' and 'missing' datasets. Defaults to None.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>n_mask_items</code></td>
+        <td><code>int/float</code></td>
+        <td><p>number of items to mask out, while the rest are treated as observed; Defaults to None.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>random_state</code></td>
+        <td><code>None, int, RandomState</code></td>
+        <td><p>a seed or random state used for all internal random operations, including the sampler. Passing None will generate a new random seed. Default None.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>verbose</code></td>
+        <td><code>bool; optional</code></td>
+        <td><p>print any initialization warnings; Default True</p></td>
+        <td><code>True</code></td>
+      </tr>
+  </tbody>
+</table>
+        <details class="quote">
+          <summary>Source code in <code>neighbors/models.py</code></summary>
+          <div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+    <span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="kc">None</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Args:</span>
+<span class="sd">        data (pd.DataFrame): users x items dataframe</span>
+<span class="sd">        mask (pd.DataFrame, optional): A boolean dataframe used to split the data into 'observed' and 'missing' datasets. Defaults to None.</span>
+<span class="sd">        n_mask_items (int/float, optional): number of items to mask out, while the rest are treated as observed; Defaults to None.</span>
+<span class="sd">        random_state (None, int, RandomState): a seed or random state used for all internal random operations, including the sampler. Passing None will generate a new random seed. Default None.</span>
+<span class="sd">        verbose (bool; optional): print any initialization warnings; Default True</span>
+
+<span class="sd">    """</span>
+    <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="n">data</span><span class="p">,</span> <span class="n">mask</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="n">random_state</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span>
+    <span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">n_factors</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">posterior_std</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">predictive_std</span> <span class="o">=</span> <span class="kc">None</span>
+</code></pre></div>
+        </details>
+    </div>
+
+  </div>
+
+
+
+
+  <div class="doc doc-object doc-method">
+
+
+
+<h2 id="neighbors.models.BPMF.fit" class="doc doc-heading">
+<code class="highlight language-python"><span class="n">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">burn_in</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">temporal_order</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">user_noise</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></code>
+
+
+</h2>
+
+    <div class="doc doc-contents ">
+
+      <p>Fit a Bayesian probabilistic matrix factorization model using Gibbs sampling.</p>
+
+<p><strong>Parameters:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Description</th>
+      <th>Default</th>
+    </tr>
+  </thead>
+  <tbody>
+      <tr>
+        <td><code>n_factors</code></td>
+        <td><code>int</code></td>
+        <td><p>number of factors to learn. Defaults to None which, like the <code>NNMF</code> models, uses all factors (the smaller of the number of users and items), but capped at 50 because the cost of each sweep grows with the cube of the number of factors. Surplus factors are shrunk by the priors, so they cost time rather than accuracy.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>n_samples</code></td>
+        <td><code>int</code></td>
+        <td><p>number of posterior samples to average over. Defaults to 200.</p></td>
+        <td><code>200</code></td>
+      </tr>
+      <tr>
+        <td><code>burn_in</code></td>
+        <td><code>int</code></td>
+        <td><p>number of initial sweeps to discard before collecting samples. Defaults to 100.</p></td>
+        <td><code>100</code></td>
+      </tr>
+      <tr>
+        <td><code>verbose</code></td>
+        <td><code>bool</code></td>
+        <td><p>print information about sampling. Defaults to False.</p></td>
+        <td><code>False</code></td>
+      </tr>
+      <tr>
+        <td><code>dilate_by_nsamples</code></td>
+        <td><code>int</code></td>
+        <td><p>How many items to dilate by prior to training. Defaults to None.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>clip_predictions</code></td>
+        <td><code>bool</code></td>
+        <td><p>clip predictions to the rating range. Defaults to True.</p></td>
+        <td><code>True</code></td>
+      </tr>
+      <tr>
+        <td><code>clip_range</code></td>
+        <td><code>tuple</code></td>
+        <td><p>explicit (min, max) bounds to clip to, e.g. the full rating scale. Defaults to None which uses the min and max of the observed (training) ratings.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>temporal_order</code></td>
+        <td><code>int</code></td>
+        <td><p>for time-series data whose items are equally spaced time-points. 1 gives neighbouring time-points similar factors (a random walk); 2 makes factors change at a similar rate from one time-point to the next, which is smoother. The amount of smoothing is learned from the data. This is an alternative to <code>dilate_by_nsamples</code> that does not create extra training data. Defaults to None which treats items as exchangeable.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>user_noise</code></td>
+        <td><code>bool</code></td>
+        <td><p>learn a separate noise level for every user rather than one shared value. Each user's noise is estimated as a deviation from a group-level distribution, so users with few ratings are pulled toward the group. Users with noisier ratings then count for less when learning about items, and their predictions get wider intervals. Per-user estimates are available afterwards in <code>.user_noise_std</code>. Defaults to False.</p></td>
+        <td><code>False</code></td>
+      </tr>
+  </tbody>
+</table>
+        <details class="quote">
+          <summary>Source code in <code>neighbors/models.py</code></summary>
+          <div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
+    <span class="bp">self</span><span class="p">,</span>
+    <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_samples</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
+    <span class="n">burn_in</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">temporal_order</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">user_noise</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Fit a Bayesian probabilistic matrix factorization model using Gibbs sampling.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        n_factors (int, optional): number of factors to learn. Defaults to None which, like the `NNMF` models, uses all factors (the smaller of the number of users and items), but capped at 50 because the cost of each sweep grows with the cube of the number of factors. Surplus factors are shrunk by the priors, so they cost time rather than accuracy.</span>
+<span class="sd">        n_samples (int, optional): number of posterior samples to average over. Defaults to 200.</span>
+<span class="sd">        burn_in (int, optional): number of initial sweeps to discard before collecting samples. Defaults to 100.</span>
+<span class="sd">        verbose (bool, optional): print information about sampling. Defaults to False.</span>
+<span class="sd">        dilate_by_nsamples (int, optional): How many items to dilate by prior to training. Defaults to None.</span>
+<span class="sd">        clip_predictions (bool, optional): clip predictions to the rating range. Defaults to True.</span>
+<span class="sd">        clip_range (tuple, optional): explicit (min, max) bounds to clip to, e.g. the full rating scale. Defaults to None which uses the min and max of the observed (training) ratings.</span>
+<span class="sd">        temporal_order (int, optional): for time-series data whose items are equally spaced time-points. 1 gives neighbouring time-points similar factors (a random walk); 2 makes factors change at a similar rate from one time-point to the next, which is smoother. The amount of smoothing is learned from the data. This is an alternative to `dilate_by_nsamples` that does not create extra training data. Defaults to None which treats items as exchangeable.</span>
+<span class="sd">        user_noise (bool, optional): learn a separate noise level for every user rather than one shared value. Each user's noise is estimated as a deviation from a group-level distribution, so users with few ratings are pulled toward the group. Users with noisier ratings then count for less when learning about items, and their predictions get wider intervals. Per-user estimates are available afterwards in `.user_noise_std`. Defaults to False.</span>
+<span class="sd">    """</span>
+
+    <span class="c1"># Call parent fit which acts as a guard for non-masked data</span>
+    <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+
+    <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">))</span> <span class="ow">or</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span>
+        <span class="ow">and</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_items</span> <span class="ow">and</span> <span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_users</span><span class="p">))</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="s2">"n_factors must be a positive integer &lt; number of items and users"</span>
+        <span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"n_samples"</span><span class="p">,</span> <span class="n">n_samples</span><span class="p">),</span> <span class="p">(</span><span class="s2">"burn_in"</span><span class="p">,</span> <span class="n">burn_in</span><span class="p">)]:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="p">(</span>
+            <span class="mi">1</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"n_samples"</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer (n_samples &gt; 0)"</span>
+            <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">n_factors</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">n_factors</span> <span class="o">=</span> <span class="nb">min</span><span class="p">([</span><span class="mi">50</span><span class="p">,</span> <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span><span class="p">])</span>
+
+    <span class="bp">self</span><span class="o">.</span><span class="n">n_factors</span> <span class="o">=</span> <span class="n">n_factors</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">n_samples</span> <span class="o">=</span> <span class="n">n_samples</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">burn_in</span> <span class="o">=</span> <span class="n">burn_in</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_set_clipping</span><span class="p">(</span><span class="n">clip_predictions</span><span class="p">,</span> <span class="n">clip_range</span><span class="p">)</span>
+
+    <span class="c1"># Perform dilation if requested</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">dilate_mask</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">dilate_by_nsamples</span><span class="p">)</span>
+
+    <span class="c1"># Standardize the training ratings so the priors mean the same thing on any rating scale</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_center</span> <span class="o">=</span> <span class="n">X</span><span class="p">[</span><span class="n">M</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="n">X</span><span class="p">[</span><span class="n">M</span><span class="p">]</span><span class="o">.</span><span class="n">std</span><span class="p">()</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span> <span class="o">=</span> <span class="n">scale</span> <span class="k">if</span> <span class="n">scale</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">1.0</span>
+    <span class="n">R</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="p">(</span><span class="n">X</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_center</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+
+    <span class="bp">self</span><span class="o">.</span><span class="n">temporal_order</span> <span class="o">=</span> <span class="n">temporal_order</span>
+
+    <span class="n">out</span> <span class="o">=</span> <span class="n">bpmf_gibbs</span><span class="p">(</span>
+        <span class="n">R</span><span class="p">,</span>
+        <span class="n">M</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
+        <span class="n">n_factors</span><span class="p">,</span>
+        <span class="n">n_samples</span><span class="p">,</span>
+        <span class="n">burn_in</span><span class="p">,</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="p">,</span>
+        <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
+        <span class="n">temporal_order</span><span class="o">=</span><span class="n">temporal_order</span><span class="p">,</span>
+        <span class="n">user_noise</span><span class="o">=</span><span class="n">user_noise</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="c1"># Save outputs to model, converting back to the original rating scale</span>
+    <span class="c1"># Factors are oriented like NNMF_sgd: user x factor, factor x item</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">user_vecs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">item_vecs</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"U"</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s2">"V"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"pred_mean"</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_center</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">noise_std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"noise_var"</span><span class="p">]))</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">user_noise_std</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"noise_var"</span><span class="p">])</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span><span class="p">,</span>
+            <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"noise_std"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">user_noise</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">noise_precision_history</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"alpha_history"</span><span class="p">]</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">error_history</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"rmse_history"</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_range</span>
+    <span class="n">train_error</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">-</span> <span class="n">X</span><span class="p">)[</span><span class="n">M</span><span class="p">]</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_norm_rmse</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">train_error</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">data_range</span>
+    <span class="c1"># There is no convergence criterion for a sampler; inspect .plot_learning() instead</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">converged</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="n">posterior_std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"pred_var"</span><span class="p">])</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span>
+    <span class="n">noise_var</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"noise_var"</span><span class="p">],</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="n">predictive_std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"pred_var"</span><span class="p">]</span> <span class="o">+</span> <span class="n">noise_var</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">posterior_std</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+        <span class="n">posterior_std</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span>
+    <span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">predictive_std</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+        <span class="n">predictive_std</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span>
+    <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n\t</span><span class="s2">Final Norm Error: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">_norm_rmse</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="si">}</span><span class="s2">%"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\t</span><span class="s2">Estimated noise SD: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">noise_std</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="bp">self</span><span class="o">.</span><span class="n">_predict</span><span class="p">()</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">is_fit</span> <span class="o">=</span> <span class="kc">True</span>
+</code></pre></div>
+        </details>
+    </div>
+
+  </div>
+
+
+
+  <div class="doc doc-object doc-method">
+
+
+
+<h2 id="neighbors.models.BPMF.prediction_interval" class="doc doc-heading">
+<code class="highlight language-python"><span class="n">prediction_interval</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s1">'predictive'</span><span class="p">)</span></code>
+
+
+</h2>
+
+    <div class="doc doc-contents ">
+
+      <p>Get an interval around each prediction using a normal approximation to the posterior.</p>
+
+<p><strong>Parameters:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Description</th>
+      <th>Default</th>
+    </tr>
+  </thead>
+  <tbody>
+      <tr>
+        <td><code>level</code></td>
+        <td><code>float</code></td>
+        <td><p>probability mass the interval should cover. Defaults to 0.95.</p></td>
+        <td><code>0.95</code></td>
+      </tr>
+      <tr>
+        <td><code>kind</code></td>
+        <td><code>str</code></td>
+        <td><p>'predictive' for where a new rating is expected to fall, which includes rating noise, or 'posterior' for uncertainty about the underlying noise-free rating. Defaults to 'predictive'.</p></td>
+        <td><code>&#39;predictive&#39;</code></td>
+      </tr>
+  </tbody>
+</table>      <p><strong>Note</strong>: 'predictive' intervals are well calibrated regardless of <code>n_factors</code>. 'posterior' intervals are only calibrated when <code>n_factors</code> is close to the true number of factors. With surplus factors some rating noise is attributed to the factors, which makes 'posterior' intervals wider than they should be.</p>
+
+<p><strong>Returns:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Type</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>tuple</code></td>
+      <td><p>(lower, upper) user x item dataframes, clipped the same way as the predictions</p></td>
+    </tr>
+  </tbody>
+</table>
+        <details class="quote">
+          <summary>Source code in <code>neighbors/models.py</code></summary>
+          <div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">prediction_interval</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"predictive"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Get an interval around each prediction using a normal approximation to the posterior.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        level (float, optional): probability mass the interval should cover. Defaults to 0.95.</span>
+<span class="sd">        kind (str, optional): 'predictive' for where a new rating is expected to fall, which includes rating noise, or 'posterior' for uncertainty about the underlying noise-free rating. Defaults to 'predictive'.</span>
+
+<span class="sd">    **Note**: 'predictive' intervals are well calibrated regardless of `n_factors`. 'posterior' intervals are only calibrated when `n_factors` is close to the true number of factors. With surplus factors some rating noise is attributed to the factors, which makes 'posterior' intervals wider than they should be.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        tuple: (lower, upper) user x item dataframes, clipped the same way as the predictions</span>
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_fit</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Model has not been fit!"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">level</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"level must be between 0 and 1"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"predictive"</span><span class="p">,</span> <span class="s2">"posterior"</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"kind must be one of 'predictive' or 'posterior'"</span><span class="p">)</span>
+
+    <span class="n">std</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">predictive_std</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"predictive"</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">posterior_std</span>
+    <span class="n">half_width</span> <span class="o">=</span> <span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.5</span> <span class="o">+</span> <span class="n">level</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">std</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+    <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">-</span> <span class="n">half_width</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">+</span> <span class="n">half_width</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_predictions</span><span class="p">:</span>
+        <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clip_predictions</span><span class="p">(</span><span class="n">lower</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clip_predictions</span><span class="p">(</span><span class="n">upper</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">arr</span> <span class="ow">in</span> <span class="p">(</span><span class="n">lower</span><span class="p">,</span> <span class="n">upper</span><span class="p">)</span>
+    <span class="p">)</span>
+</code></pre></div>
+        </details>
+    </div>
+
+  </div>
+
+
+
+  <div class="doc doc-object doc-method">
+
+
+
+<h2 id="neighbors.models.BPMF.slow_features" class="doc doc-heading">
+<code class="highlight language-python"><span class="n">slow_features</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_components</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">variance</span><span class="o">=</span><span class="mf">0.99</span><span class="p">)</span></code>
+
+
+</h2>
+
+    <div class="doc doc-contents ">
+
+      <p>Summarize the timescales in a fitted model of time-series data, where the items are consecutive time-points, using slow feature analysis (Wiskott &amp; Sejnowski, 2002).</p>
+<p>The model's predicted rating curves are re-expressed as a set of uncorrelated, unit-variance time courses ordered from the slowest changing to the fastest. Unlike <code>.item_vecs</code>, whose factors can be mixed arbitrarily without changing the predictions, these are computed from the predictions themselves, so they are a property of the fit. Most useful after fitting with <code>temporal_order</code>, which removes rating noise from the predicted curves; with noisy curves every component looks faster than it is.</p>
+
+<p><strong>Parameters:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Description</th>
+      <th>Default</th>
+    </tr>
+  </thead>
+  <tbody>
+      <tr>
+        <td><code>n_components</code></td>
+        <td><code>int</code></td>
+        <td><p>number of time courses to return. Defaults to None which keeps as many as are needed to explain <code>variance</code> of the predicted curves.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>variance</code></td>
+        <td><code>float</code></td>
+        <td><p>proportion of the variance in the predicted curves to keep when <code>n_components</code> is None. Defaults to 0.99.</p></td>
+        <td><code>0.99</code></td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>Returns:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Type</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>dict</code></td>
+      <td><p>with keys
+    'features': time-points x components dataframe of time courses, slowest first
+    'components': per-component summary; 'autocorrelation' is the correlation between neighbouring time-points, 'timescale' is the number of time-points over which that correlation decays to 1/e, and 'variance' is the share of variance in the predicted curves it carries
+    'weights': users x components dataframe; each user's predicted curve is their mean plus their weights times the features
+    'users': per-user summary of how slowly their own predicted curve changes, with the same 'autocorrelation' and 'timescale' columns, plus 'slow_share', the share of their curve's variance carried by the slower half of the components</p></td>
+    </tr>
+  </tbody>
+</table>
+        <details class="quote">
+          <summary>Source code in <code>neighbors/models.py</code></summary>
+          <div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">slow_features</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_components</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">variance</span><span class="o">=</span><span class="mf">0.99</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Summarize the timescales in a fitted model of time-series data, where the items are consecutive time-points, using slow feature analysis (Wiskott &amp; Sejnowski, 2002).</span>
+
+<span class="sd">    The model's predicted rating curves are re-expressed as a set of uncorrelated, unit-variance time courses ordered from the slowest changing to the fastest. Unlike `.item_vecs`, whose factors can be mixed arbitrarily without changing the predictions, these are computed from the predictions themselves, so they are a property of the fit. Most useful after fitting with `temporal_order`, which removes rating noise from the predicted curves; with noisy curves every component looks faster than it is.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        n_components (int, optional): number of time courses to return. Defaults to None which keeps as many as are needed to explain `variance` of the predicted curves.</span>
+<span class="sd">        variance (float, optional): proportion of the variance in the predicted curves to keep when `n_components` is None. Defaults to 0.99.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        dict: with keys</span>
+<span class="sd">            'features': time-points x components dataframe of time courses, slowest first</span>
+<span class="sd">            'components': per-component summary; 'autocorrelation' is the correlation between neighbouring time-points, 'timescale' is the number of time-points over which that correlation decays to 1/e, and 'variance' is the share of variance in the predicted curves it carries</span>
+<span class="sd">            'weights': users x components dataframe; each user's predicted curve is their mean plus their weights times the features</span>
+<span class="sd">            'users': per-user summary of how slowly their own predicted curve changes, with the same 'autocorrelation' and 'timescale' columns, plus 'slow_share', the share of their curve's variance carried by the slower half of the components</span>
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_fit</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Model must be fit before computing slow features"</span><span class="p">)</span>
+
+    <span class="n">curves</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pred_mean</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">n_times</span> <span class="o">=</span> <span class="n">curves</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">sing</span><span class="p">,</span> <span class="n">vt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">curves</span><span class="p">,</span> <span class="n">full_matrices</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">explained</span> <span class="o">=</span> <span class="n">sing</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">sing</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">n_components</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">n_components</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">explained</span><span class="p">),</span> <span class="n">variance</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">n_components</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_components</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">sing</span> <span class="o">&gt;</span> <span class="n">sing</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="mf">1e-8</span><span class="p">)))</span>
+    <span class="c1"># Unit-variance, uncorrelated time courses spanning the predicted curves</span>
+    <span class="n">white</span> <span class="o">=</span> <span class="n">vt</span><span class="p">[:</span><span class="n">n_components</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n_times</span><span class="p">)</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">white</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">slowness</span><span class="p">,</span> <span class="n">rotation</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigh</span><span class="p">(</span><span class="n">steps</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">steps</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">))</span>
+    <span class="n">features</span> <span class="o">=</span> <span class="n">white</span> <span class="o">@</span> <span class="n">rotation</span>
+    <span class="n">weights</span> <span class="o">=</span> <span class="n">curves</span> <span class="o">@</span> <span class="n">features</span> <span class="o">/</span> <span class="n">n_times</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="n">mean_sq_step</span><span class="p">):</span>
+        <span class="c1"># For a unit-variance series the mean squared step is 2 * (1 - lag-1 autocorrelation)</span>
+        <span class="n">autocorr</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">mean_sq_step</span> <span class="o">/</span> <span class="mi">2</span>
+        <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+            <span class="n">timescale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">autocorr</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">autocorr</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">autocorr</span><span class="p">,</span> <span class="n">timescale</span>
+
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"slow_</span><span class="si">{</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_components</span><span class="p">)]</span>
+    <span class="n">autocorr</span><span class="p">,</span> <span class="n">timescale</span> <span class="o">=</span> <span class="n">describe</span><span class="p">(</span><span class="n">slowness</span><span class="p">)</span>
+    <span class="n">components</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"autocorrelation"</span><span class="p">:</span> <span class="n">autocorr</span><span class="p">,</span>
+            <span class="s2">"timescale"</span><span class="p">:</span> <span class="n">timescale</span><span class="p">,</span>
+            <span class="s2">"variance"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">weights</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">curves</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">n_times</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="n">index</span><span class="o">=</span><span class="n">names</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">weights</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">user_autocorr</span><span class="p">,</span> <span class="n">user_timescale</span> <span class="o">=</span> <span class="n">describe</span><span class="p">(</span><span class="n">weights</span><span class="o">**</span><span class="mi">2</span> <span class="o">@</span> <span class="n">slowness</span> <span class="o">/</span> <span class="n">kept</span><span class="p">)</span>
+    <span class="n">users</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="s2">"autocorrelation"</span><span class="p">:</span> <span class="n">user_autocorr</span><span class="p">,</span>
+            <span class="s2">"timescale"</span><span class="p">:</span> <span class="n">user_timescale</span><span class="p">,</span>
+            <span class="s2">"slow_share"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">weights</span><span class="p">[:,</span> <span class="p">:</span> <span class="p">(</span><span class="n">n_components</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="o">/</span> <span class="n">kept</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"features"</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">names</span><span class="p">),</span>
+        <span class="s2">"components"</span><span class="p">:</span> <span class="n">components</span><span class="p">,</span>
+        <span class="s2">"weights"</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">names</span><span class="p">),</span>
+        <span class="s2">"users"</span><span class="p">:</span> <span class="n">users</span><span class="p">,</span>
+    <span class="p">}</span>
+</code></pre></div>
+        </details>
+    </div>
+
+  </div>
+
+
+
+
+
+  </div>
+
+    </div>
+
+  </div>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,1444 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A Python package to perform collaborative filtering on social and emotion datasets">
+      
+      
+      
+        <link rel="canonical" href="https://cosanlab.github.io/neighbors/models/bpmf/">
+      
+      
+        <link rel="prev" href="../..">
+      
+      
+        <link rel="next" href="../../development/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Bayesian Matrix Factorization (BPMF) - neighbors</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+  
+  
+
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-1N98SJ70M6"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-1N98SJ70M6",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-1N98SJ70M6",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+  
+    <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
+  
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#bayesian-probabilistic-matrix-factorization-bpmf" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="neighbors" class="md-header__button md-logo" aria-label="neighbors" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            neighbors
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Bayesian Matrix Factorization (BPMF)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/cosanlab/neighbors" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cosanlab/neighbors
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="neighbors" class="md-nav__button md-logo" aria-label="neighbors" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    neighbors
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/cosanlab/neighbors" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cosanlab/neighbors
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/dense-data" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1) Working with Dense Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/sparse-data" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2) Working with Sparse Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/timeseries-data" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3) Working with Time-Series
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Model Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bayesian Matrix Factorization (BPMF)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bayesian Matrix Factorization (BPMF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it works
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How it works">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fitting-by-gibbs-sampling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fitting by Gibbs sampling
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#predictions-and-uncertainty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Predictions and uncertainty
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#differences-from-the-original-paper" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Differences from the original paper
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Usage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Usage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#uncertainty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uncertainty
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Extensions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-noise-level-for-each-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A noise level for each user
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#time-series-data-a-temporal-prior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time-series data: a temporal prior
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#timescales-slow-feature-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Timescales: slow feature analysis
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing to Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releasenotes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release Notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_1" id="__nav_6_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    neighbors.models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    neighbors.models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/mean/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mean
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/knn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    KNN
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/nmf_m/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NNMF_mult
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/nmf_s/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NNMF_sgd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/bpmf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BPMF
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    neighbors.utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it works
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How it works">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fitting-by-gibbs-sampling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fitting by Gibbs sampling
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#predictions-and-uncertainty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Predictions and uncertainty
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#differences-from-the-original-paper" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Differences from the original paper
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Usage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Usage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#uncertainty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uncertainty
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Extensions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-noise-level-for-each-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A noise level for each user
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#time-series-data-a-temporal-prior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time-series data: a temporal prior
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#timescales-slow-feature-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Timescales: slow feature analysis
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="bayesian-probabilistic-matrix-factorization-bpmf">Bayesian probabilistic matrix factorization (<code>BPMF</code>)</h1>
+<p><code>BPMF</code> is a matrix factorization model that is fully Bayesian: instead of finding one best set of user and item factors, it averages predictions over many plausible sets. In practice that gives three things the <code>NNMF</code> models do not have:</p>
+<ul>
+<li><strong>No regularization to tune.</strong> The strength of the regularization is learned from the data.</li>
+<li><strong>An uncertainty estimate for every prediction</strong>, not just a predicted value.</li>
+<li><strong>Robustness to the number of factors.</strong> Surplus factors are shrunk by the priors, so using many costs time rather than accuracy.</li>
+</ul>
+<p>The model follows <a href="#references">Salakhutdinov &amp; Mnih (2008)</a>, with two changes described <a href="#differences-from-the-original-paper">below</a>.</p>
+<h2 id="how-it-works">How it works</h2>
+<h3 id="the-model">The model</h3>
+<p>Each user <span class="arithmatex">\(i\)</span> has a vector <span class="arithmatex">\(\mathbf{u}_i \in \mathbb{R}^d\)</span> and each item <span class="arithmatex">\(j\)</span> has a vector <span class="arithmatex">\(\mathbf{v}_j \in \mathbb{R}^d\)</span>, where <span class="arithmatex">\(d\)</span> is the number of factors. A rating is their inner product plus Gaussian noise with precision <span class="arithmatex">\(\alpha\)</span>:</p>
+<div class="arithmatex">\[
+r_{ij} \mid \mathbf{u}_i, \mathbf{v}_j, \alpha \;\sim\; \mathcal{N}\!\left(\mathbf{u}_i^\top \mathbf{v}_j,\; \alpha^{-1}\right)
+\]</div>
+<p>User vectors are drawn from a shared Gaussian, and so are item vectors:</p>
+<div class="arithmatex">\[
+\mathbf{u}_i \sim \mathcal{N}\!\left(\boldsymbol{\mu}_U,\; \boldsymbol{\Lambda}_U^{-1}\right), \qquad
+\mathbf{v}_j \sim \mathcal{N}\!\left(\boldsymbol{\mu}_V,\; \boldsymbol{\Lambda}_V^{-1}\right)
+\]</div>
+<p>This is the regularization: a user with few ratings stays close to the average user <span class="arithmatex">\(\boldsymbol{\mu}_U\)</span>. The key step is that these means and precisions are not fixed. They get Normal-Wishart priors and are estimated along with everything else:</p>
+<div class="arithmatex">\[
+\begin{aligned}
+\boldsymbol{\Lambda}_U &amp;\sim \mathcal{W}\!\left(\mathbf{W}_0, \nu_0\right) \\
+\boldsymbol{\mu}_U \mid \boldsymbol{\Lambda}_U &amp;\sim \mathcal{N}\!\left(\boldsymbol{\mu}_0,\; (\beta_0 \boldsymbol{\Lambda}_U)^{-1}\right)
+\end{aligned}
+\]</div>
+<p>and likewise for the items. The noise precision has a Gamma prior, <span class="arithmatex">\(\alpha \sim \mathrm{Gamma}(a_0, b_0)\)</span>. The package uses <span class="arithmatex">\(\boldsymbol{\mu}_0 = \mathbf{0}\)</span>, <span class="arithmatex">\(\mathbf{W}_0 = \mathbf{I}\)</span>, <span class="arithmatex">\(\nu_0 = d\)</span>, <span class="arithmatex">\(\beta_0 = 2\)</span> and <span class="arithmatex">\(a_0 = b_0 = 1\)</span>.</p>
+<p>Because the means <span class="arithmatex">\(\boldsymbol{\mu}_U\)</span> and <span class="arithmatex">\(\boldsymbol{\mu}_V\)</span> are not zero, they play the role of bias terms: <span class="arithmatex">\(\boldsymbol{\mu}_U^\top \mathbf{v}_j\)</span> is the typical rating of item <span class="arithmatex">\(j\)</span>.</p>
+<h3 id="fitting-by-gibbs-sampling">Fitting by Gibbs sampling</h3>
+<p>There is no closed form for all the unknowns at once, but each has a simple distribution when the others are held fixed. One sweep of the sampler draws, in turn:</p>
+<ol>
+<li><span class="arithmatex">\(\boldsymbol{\mu}_U, \boldsymbol{\Lambda}_U\)</span> given the current user vectors (a Normal-Wishart draw).</li>
+<li>
+<p>Every user vector given the item vectors and that user's ratings. With <span class="arithmatex">\(\Omega_i\)</span> the set of items user <span class="arithmatex">\(i\)</span> rated,</p>
+<div class="arithmatex">\[
+\begin{aligned}
+\mathbf{u}_i \mid \cdot \;&amp;\sim\; \mathcal{N}\!\left(\mathbf{m}_i,\; \mathbf{P}_i^{-1}\right) \\
+\mathbf{P}_i &amp;= \boldsymbol{\Lambda}_U + \alpha \sum_{j \in \Omega_i} \mathbf{v}_j \mathbf{v}_j^\top \\
+\mathbf{m}_i &amp;= \mathbf{P}_i^{-1}\!\left(\boldsymbol{\Lambda}_U \boldsymbol{\mu}_U + \alpha \sum_{j \in \Omega_i} r_{ij}\, \mathbf{v}_j\right)
+\end{aligned}
+\]</div>
+</li>
+<li>
+<p>The same two steps for the items.</p>
+</li>
+<li>
+<p>The noise precision given the residuals over the <span class="arithmatex">\(N\)</span> observed ratings:</p>
+<div class="arithmatex">\[
+\alpha \mid \cdot \;\sim\; \mathrm{Gamma}\!\left(a_0 + \tfrac{N}{2},\;\; b_0 + \tfrac{1}{2} \sum_{(i,j)\ \mathrm{observed}} \left(r_{ij} - \mathbf{u}_i^\top \mathbf{v}_j\right)^2\right)
+\]</div>
+</li>
+</ol>
+<p>After <code>burn_in</code> sweeps are discarded, each of the next <code>n_samples</code> sweeps <span class="arithmatex">\(s = 1, \dots, S\)</span> gives one plausible version of the whole model.</p>
+<h3 id="predictions-and-uncertainty">Predictions and uncertainty</h3>
+<p>The prediction for every cell is the average over sweeps, and the uncertainty is how much the sweeps disagree:</p>
+<div class="arithmatex">\[
+\begin{aligned}
+\hat{r}_{ij} &amp;= \frac{1}{S} \sum_{s=1}^{S} \mathbf{u}_i^{(s)\top} \mathbf{v}_j^{(s)} \\
+\sigma^2_{ij,\ \mathrm{posterior}} &amp;= \frac{1}{S} \sum_{s=1}^{S} \left(\mathbf{u}_i^{(s)\top} \mathbf{v}_j^{(s)} - \hat{r}_{ij}\right)^2 \\
+\sigma^2_{ij,\ \mathrm{predictive}} &amp;= \sigma^2_{ij,\ \mathrm{posterior}} + \overline{\alpha^{-1}}
+\end{aligned}
+\]</div>
+<ul>
+<li><code>.predictions</code> holds <span class="arithmatex">\(\hat{r}_{ij}\)</span>.</li>
+<li><code>.posterior_std</code> is the uncertainty about the <em>underlying</em> rating, with rating noise removed.</li>
+<li><code>.predictive_std</code> adds the estimated rating noise. It describes where an <em>actual</em> rating would fall, and is the one to compare against held-out ratings.</li>
+</ul>
+<h3 id="differences-from-the-original-paper">Differences from the original paper</h3>
+<ul>
+<li><strong>The noise precision is sampled.</strong> The paper fixes <span class="arithmatex">\(\alpha\)</span>, which only works on a known rating scale.</li>
+<li><strong>Ratings are standardized internally</strong> and predictions converted back, so the priors mean the same thing whether ratings run from 0 to 1 or 0 to 100.</li>
+</ul>
+<h2 id="usage">Usage</h2>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbors</span><span class="w"> </span><span class="kn">import</span> <span class="n">BPMF</span>
+
+<span class="c1"># Simulated ratings on a 0-100 scale: 50 users x 100 items</span>
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">ratings</span> <span class="o">=</span> <span class="mi">50</span> <span class="o">+</span> <span class="mi">10</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">50</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span> <span class="o">@</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">ratings</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">ratings</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
+
+<span class="c1"># Hold out half of each user's ratings so there is something to predict</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">BPMF</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+
+<span class="n">model</span><span class="o">.</span><span class="n">predictions</span>            <span class="c1"># users x items dataframe</span>
+<span class="n">model</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">dataset</span><span class="o">=</span><span class="s2">"missing"</span><span class="p">)</span>
+</code></pre></div>
+<p><code>fit()</code> needs no tuning in most cases. The arguments that matter:</p>
+<ul>
+<li><code>n_factors</code>: defaults to all factors (the smaller of the number of users and items), capped at 50. More is rarely harmful; the cost of a sweep grows with the cube of this number.</li>
+<li><code>n_samples</code> and <code>burn_in</code>: number of sweeps kept and discarded. Defaults are 200 and 100.</li>
+<li><code>clip_predictions</code> and <code>clip_range</code>: as for the <code>NNMF</code> models.</li>
+</ul>
+<h3 id="uncertainty">Uncertainty</h3>
+<div class="highlight"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">predictive_std</span>         <span class="c1"># users x items, uncertainty about an actual rating</span>
+<span class="n">model</span><span class="o">.</span><span class="n">posterior_std</span>          <span class="c1"># users x items, uncertainty about the underlying rating</span>
+<span class="n">model</span><span class="o">.</span><span class="n">noise_std</span>              <span class="c1"># estimated rating noise, on the rating scale</span>
+
+<span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">prediction_interval</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="mf">0.95</span><span class="p">)</span>
+
+<span class="c1"># Share of held-out ratings that fall inside their 95% interval</span>
+<span class="n">held_out</span> <span class="o">=</span> <span class="o">~</span><span class="n">model</span><span class="o">.</span><span class="n">mask</span>
+<span class="n">inside</span> <span class="o">=</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">data</span> <span class="o">&gt;=</span> <span class="n">lower</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">data</span> <span class="o">&lt;=</span> <span class="n">upper</span><span class="p">)</span>
+<span class="n">coverage</span> <span class="o">=</span> <span class="n">inside</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">held_out</span><span class="o">.</span><span class="n">values</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+</code></pre></div>
+<p>Use <code>prediction_interval(kind="posterior")</code> for an interval on the underlying rating. With many more factors than the data support, surplus factors absorb some rating noise, which makes the posterior interval too wide and the noise estimate too small. The default predictive interval is not affected.</p>
+<h2 id="extensions">Extensions</h2>
+<h3 id="a-noise-level-for-each-user">A noise level for each user</h3>
+<p>By default every user is assumed to rate with the same amount of noise. With <code>user_noise=True</code> each user gets their own precision <span class="arithmatex">\(\alpha_i\)</span>, drawn from a group-level distribution whose parameters are also learned:</p>
+<div class="arithmatex">\[
+r_{ij} \sim \mathcal{N}\!\left(\mathbf{u}_i^\top \mathbf{v}_j,\; \alpha_i^{-1}\right), \qquad
+\alpha_i \sim \mathrm{Gamma}(a, b)
+\]</div>
+<div class="arithmatex">\[
+\alpha_i \mid \cdot \;\sim\; \mathrm{Gamma}\!\left(a + \tfrac{N_i}{2},\;\; b + \tfrac{1}{2} \sum_{j \in \Omega_i} \left(r_{ij} - \mathbf{u}_i^\top \mathbf{v}_j\right)^2\right)
+\]</div>
+<p>This is a random-effects treatment of noise: a user with few ratings is pulled toward the group, and the amount of pulling is learned through <span class="arithmatex">\(a\)</span> and <span class="arithmatex">\(b\)</span>. Noisier users then count for less when the item vectors are updated, and get wider intervals.</p>
+<div class="highlight"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="n">BPMF</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">user_noise</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="n">model</span><span class="o">.</span><span class="n">user_noise_std</span>         <span class="c1"># one value per user, on the rating scale</span>
+</code></pre></div>
+<p><code>user_noise_std</code> is useful in its own right as a per-user reliability estimate.</p>
+<h3 id="time-series-data-a-temporal-prior">Time-series data: a temporal prior</h3>
+<p>When the items are consecutive time-points, such as continuous ratings of a film, neighbouring columns are not exchangeable. The other models handle this by <a href="../../examples/timeseries-data/">dilating</a> the observed ratings. <code>BPMF</code> can instead replace the prior on the item vectors with a random walk over time, in the spirit of the dynamic factor models of <a href="#references">Xiong et al. (2010)</a> and <a href="#references">Chen &amp; Sun (2021)</a>:</p>
+<div class="arithmatex">\[
+\begin{aligned}
+\mathbf{v}_t &amp;= \mathbf{v}_{t-1} + \boldsymbol{\epsilon}_t \\
+\boldsymbol{\epsilon}_t &amp;\sim \mathcal{N}\!\left(\mathbf{0},\; \boldsymbol{\Lambda}^{-1}\right) \\
+\boldsymbol{\Lambda} &amp;\sim \mathcal{W}(\mathbf{I}, d)
+\end{aligned}
+\]</div>
+<p>The step precision <span class="arithmatex">\(\boldsymbol{\Lambda}\)</span> is sampled, so the amount of smoothing is learned and there is no kernel width to choose. <code>temporal_order=2</code> applies the same prior to second differences, <span class="arithmatex">\(\mathbf{v}_t - 2\mathbf{v}_{t-1} + \mathbf{v}_{t-2} = \boldsymbol{\epsilon}_t\)</span>, which gives smoother trajectories.</p>
+<p>Writing <span class="arithmatex">\(\mathbf{D}\)</span> for the matrix that takes differences over time and <span class="arithmatex">\(\mathbf{K} = \mathbf{D}^\top \mathbf{D}\)</span>, all time-points are drawn jointly from a Gaussian with precision</p>
+<div class="arithmatex">\[
+\mathbf{K} \otimes \boldsymbol{\Lambda} \;+\; \mathrm{blockdiag}\!\left(\alpha \sum_{i \in \Omega_t} \mathbf{u}_i \mathbf{u}_i^\top\right)
+\]</div>
+<p>Each time-point is tied only to its nearest neighbours, so this matrix is banded and the draw uses a banded Cholesky factorization. Although only neighbours are tied directly, the ties chain, so a rating informs predictions many time-points away, with influence that fades at the learned rate.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Simulated continuous ratings: 30 users x 200 time-points that drift smoothly</span>
+<span class="n">courses</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">3</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">ts</span> <span class="o">=</span> <span class="mi">50</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">30</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span> <span class="o">@</span> <span class="n">courses</span><span class="o">.</span><span class="n">T</span>
+<span class="n">ts</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">ts</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">BPMF</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">temporal_order</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</code></pre></div>
+<p>Notes:</p>
+<ul>
+<li>Time-points are assumed to be equally spaced and in column order.</li>
+<li>It is an alternative to <code>dilate_by_nsamples</code>, not something to combine with it. Dilation copies ratings into neighbouring time-points and treats the copies as real, which makes the intervals too narrow. The temporal prior creates no extra data and its intervals stay calibrated.</li>
+<li>A fit is several times slower than without the prior.</li>
+<li>Time series usually need many factors. Do not reduce <code>n_factors</code> without checking held-out error.</li>
+</ul>
+<h3 id="timescales-slow-feature-analysis">Timescales: slow feature analysis</h3>
+<p>The individual factors of a matrix factorization cannot be interpreted, because they can be mixed without changing any prediction. For time-series fits, <code>slow_features()</code> gives a summary that does not have this problem. It re-expresses the predicted curves as uncorrelated, unit-variance time courses ordered from slowest to fastest, using slow feature analysis (<a href="#references">Wiskott &amp; Sejnowski, 2002</a>).</p>
+<p>With <span class="arithmatex">\(\mathbf{z}_t\)</span> the whitened time courses spanning the predicted curves, the slow features are <span class="arithmatex">\(\mathbf{y}_t = \mathbf{R}^\top \mathbf{z}_t\)</span>, where the columns of <span class="arithmatex">\(\mathbf{R}\)</span> are the eigenvectors of the covariance of the steps <span class="arithmatex">\(\mathbf{z}_t - \mathbf{z}_{t-1}\)</span>, ordered by increasing eigenvalue <span class="arithmatex">\(\delta_k\)</span>. For a unit-variance series the mean squared step and the correlation between neighbouring time-points <span class="arithmatex">\(\rho_k\)</span> are related by <span class="arithmatex">\(\delta_k = 2(1 - \rho_k)\)</span>, which gives each component a timescale</p>
+<div class="arithmatex">\[
+\tau_k = -\frac{1}{\ln \rho_k}
+\]</div>
+<p>the number of time-points over which that correlation decays to <span class="arithmatex">\(1/e\)</span>.</p>
+<div class="highlight"><pre><span></span><code><span class="n">out</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">slow_features</span><span class="p">()</span>
+
+<span class="n">out</span><span class="p">[</span><span class="s2">"features"</span><span class="p">]</span>      <span class="c1"># time-points x components, slowest first</span>
+<span class="n">out</span><span class="p">[</span><span class="s2">"components"</span><span class="p">]</span>    <span class="c1"># autocorrelation, timescale and share of variance per component</span>
+<span class="n">out</span><span class="p">[</span><span class="s2">"weights"</span><span class="p">]</span>       <span class="c1"># users x components</span>
+<span class="n">out</span><span class="p">[</span><span class="s2">"users"</span><span class="p">]</span>         <span class="c1"># per-user autocorrelation, timescale and slow_share</span>
+</code></pre></div>
+<p>The <code>users</code> table describes how slowly each user's own predicted curve changes, which can be used as an individual-difference measure. Two cautions: a timescale longer than the series means "a trend across the whole series" and is not a precise number, and a user's timescale can be dominated by a few large changes, so look at their curve before interpreting it.</p>
+<h2 id="references">References</h2>
+<ul>
+<li>Salakhutdinov, R., &amp; Mnih, A. (2008). <a href="https://www.cs.toronto.edu/~amnih/papers/bpmf.pdf">Bayesian probabilistic matrix factorization using Markov chain Monte Carlo</a>. <em>Proceedings of the 25th International Conference on Machine Learning</em>, 880–887.</li>
+<li>Xiong, L., Chen, X., Huang, T.-K., Schneider, J., &amp; Carbonell, J. G. (2010). <a href="https://www.cs.cmu.edu/~jgc/publication/PublicationPDF/Temporal_Collaborative_Filtering_With_Bayesian_Probabilidtic_Tensor_Factorization.pdf">Temporal collaborative filtering with Bayesian probabilistic tensor factorization</a>. <em>Proceedings of the 2010 SIAM International Conference on Data Mining</em>, 211–222.</li>
+<li>Chen, X., &amp; Sun, L. (2021). <a href="https://arxiv.org/abs/1910.06366">Bayesian temporal factorization for multidimensional time series prediction</a>. <em>IEEE Transactions on Pattern Analysis and Machine Intelligence</em>, 44(9), 4659–4673.</li>
+<li>Wiskott, L., &amp; Sejnowski, T. J. (2002). Slow feature analysis: Unsupervised learning of invariances. <em>Neural Computation</em>, 14(4), 715–770.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
