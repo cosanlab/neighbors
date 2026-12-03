@@ -25,10 +25,6 @@
          <lastmod>2026-12-03</lastmod>
     </url>
     <url>
-         <loc>https://cosanlab.github.io/neighbors/api/bptf/</loc>
-         <lastmod>2026-12-03</lastmod>
-    </url>
-    <url>
          <loc>https://cosanlab.github.io/neighbors/api/knn/</loc>
          <lastmod>2026-12-03</lastmod>
     </url>
@@ -62,10 +58,6 @@
     </url>
     <url>
          <loc>https://cosanlab.github.io/neighbors/models/bpmf/</loc>
-         <lastmod>2026-12-03</lastmod>
-    </url>
-    <url>
-         <loc>https://cosanlab.github.io/neighbors/models/bptf/</loc>
          <lastmod>2026-12-03</lastmod>
     </url>
 </urlset>
