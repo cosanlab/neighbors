@@ -469,6 +469,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/bptf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bayesian Tensor Factorization (BPTF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -899,6 +927,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/bptf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BPTF
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1082,7 +1138,8 @@
 <li>New <code>BPMF</code> model: Bayesian probabilistic matrix factorization (<a href="https://www.cs.toronto.edu/~amnih/papers/bpmf.pdf">Salakhutdinov &amp; Mnih, 2008</a>) trained via Gibbs sampling. It has no regularization hyper-parameters and provides per-prediction uncertainty through <code>.posterior_std</code>, <code>.predictive_std</code>, and <code>.prediction_interval()</code></li>
 <li><code>BPMF.fit()</code> options: <code>temporal_order</code> puts a learned smoothness prior over time-points for time-series data, as an alternative to dilation that keeps the uncertainty estimates calibrated; <code>user_noise</code> learns a separate noise level for every user, available afterwards in <code>.user_noise_std</code></li>
 <li><code>BPMF.slow_features()</code> summarizes a time-series fit as time courses ordered from slowest to fastest changing, with a timescale for each component and each user</li>
-<li>New <a href="../models/bpmf/">model guide</a> for <code>BPMF</code> describing the model, the math, and how to use it</li>
+<li>New <code>BPTF</code> model: Bayesian probabilistic tensor factorization for users x items x contexts data, passed as a dictionary of users x items dataframes. <code>temporal_order</code> is available here too, for several measures rated over the same time-points</li>
+<li>New <a href="../models/bpmf/">model guides</a> for <code>BPMF</code> and <code>BPTF</code> describing the models, the math, and how to use them</li>
 <li>Fix <code>KNN</code> raising <code>TypeError</code> on integer ratings when at least one item was rated by every user</li>
 </ul>
 <h2 id="021">0.2.1</h2>
