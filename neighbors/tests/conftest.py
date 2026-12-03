@@ -43,6 +43,7 @@ import pytest
 from pytest import fixture
 
 from neighbors import (
+    BPMF,
     KNN,
     Mean,
     NNMF_mult,
@@ -94,7 +95,7 @@ def simulate_simple_dataframe():
 
 
 ## INIT FIXTURES
-@fixture(scope="module", params=[Mean, KNN, NNMF_mult, NNMF_sgd])
+@fixture(scope="module", params=[Mean, KNN, NNMF_mult, NNMF_sgd, BPMF])
 def Model(request):
     """All model classes"""
     return request.param

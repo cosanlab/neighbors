@@ -11,12 +11,19 @@ markdown_extensions:
   - pymdownx.highlight
   - pymdownx.superfences
   - pymdownx.inlinehilite
+  - pymdownx.arithmatex:
+      generic: true
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 nav:
   - Home: index.md
   - Tutorials:
       - 1) Working with Dense Data: examples/dense-data
       - 2) Working with Sparse Data: examples/sparse-data
       - 3) Working with Time-Series: examples/timeseries-data
+  - Model Guides:
+      - Bayesian Matrix Factorization (BPMF): models/bpmf.md
   - Contributing to Development: development.md
   - Release Notes: releasenotes.md
   - API Reference:
@@ -25,6 +32,7 @@ nav:
           - KNN: api/knn.md
           - NNMF_mult: api/nmf_m.md
           - NNMF_sgd: api/nmf_s.md
+          - BPMF: api/bpmf.md
       - neighbors.utils: api/utils.md
 plugins:
   - search
