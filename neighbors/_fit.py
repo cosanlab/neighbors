@@ -4,6 +4,9 @@ Module that holds functions supporting various model methods. Not designed to be
 
 import numba as nb
 import numpy as np
+from scipy.linalg import cho_solve_banded, cholesky_banded, solve_banded
+from scipy.special import gammaln
+from scipy.stats import wishart
 
 
 @nb.njit(cache=True, nogil=True)
@@ -187,3 +190,239 @@ def mult(X, M, W, H, data_range, eps, tol, n_iterations, verbose):
         last_e = norm_rmse
 
     return error_history, converged, this_iter, delta, norm_rmse, W, H
+
+
+def _sample_normal_wishart(X, beta0, nu0, rs):
+    """Draw a (mean, precision) pair from the Normal-Wishart posterior over the rows of X.
+
+    The prior is mu0 = 0, W0 = I, so only the prior strength `beta0` and degrees of freedom `nu0` are free.
+    """
+
+    n, d = X.shape
+    xbar = X.mean(axis=0)
+    centered = X - xbar
+    scatter = centered.T @ centered
+    W_inv = np.eye(d) + scatter + (beta0 * n / (beta0 + n)) * np.outer(xbar, xbar)
+    W = np.linalg.inv(W_inv)
+    W = (W + W.T) / 2
+    precision = np.atleast_2d(wishart.rvs(df=nu0 + n, scale=W, random_state=rs))
+    mean_post = (n * xbar) / (beta0 + n)
+    chol = np.linalg.cholesky((beta0 + n) * precision)
+    mean = mean_post + np.linalg.solve(chol.T, rs.standard_normal(d))
+    return mean, precision
+
+
+def _sample_factors(R, W, other, mean, precision, rs):
+    """Draw every row's factor vector from its Gaussian conditional in one batched solve.
+
+    Args:
+        R (np.ndarray): rows x cols ratings with missing entries set to 0
+        W (np.ndarray): rows x cols observation precision of each entry, 0 where missing
+        other (np.ndarray): cols x factors matrix of the factors being conditioned on
+        mean (np.ndarray): prior mean of the factors being drawn
+        precision (np.ndarray): prior precision of the factors being drawn
+        rs (np.random.RandomState): random state
+    """
+
+    n, d = R.shape[0], other.shape[1]
+    # Each row's precision is the prior precision plus the precision-weighted sum of outer products of the factors of the columns it observed. Flattening the outer products turns that sum into a single matrix product.
+    outer = (other[:, :, None] * other[:, None, :]).reshape(-1, d * d)
+    row_precision = precision[None] + (W @ outer).reshape(n, d, d)
+    rhs = (W * R) @ other + precision @ mean
+    chol = np.linalg.cholesky(row_precision)
+    row_mean = np.linalg.solve(row_precision, rhs[..., None])[..., 0]
+    z = rs.standard_normal((n, d))
+    noise = np.linalg.solve(np.swapaxes(chol, 1, 2), z[..., None])[..., 0]
+    return row_mean + noise
+
+
+class _TemporalPrior:
+    """Smoothness prior over the columns' factor vectors for data whose columns are equally spaced time-points.
+
+    Instead of treating time-points as exchangeable, their factor vectors follow a random walk (`order=1`: neighbouring time-points have similar factors) or an integrated random walk (`order=2`: factors change at a similar rate from one time-point to the next, the discrete analogue of a cubic smoothing spline). The innovation precision is given a Wishart prior and sampled, so the amount of smoothing is learned from the data.
+
+    All time-points are drawn jointly. Their posterior precision is block-banded, because each time-point is only tied to its `order` nearest neighbours on each side, so the draw costs a banded Cholesky factorization rather than a dense one.
+    """
+
+    def __init__(self, n_times, n_factors, order, ridge=1e-2):
+        if order not in (1, 2):
+            raise ValueError("temporal order must be 1 or 2")
+        if n_times <= order:
+            raise ValueError("need more time-points than the temporal order")
+        self.T, self.d, self.order, self.ridge = n_times, n_factors, order, ridge
+        self.D = np.diff(np.eye(n_times), n=order, axis=0)
+        K = self.D.T @ self.D
+        self.k_diags = [np.diagonal(K, -o).copy() for o in range(order + 1)]
+        self.bandwidth = order * n_factors + n_factors - 1
+        # Positions in scipy's lower banded storage for each block offset
+        d = n_factors
+        aa, bb = np.meshgrid(np.arange(d), np.arange(d), indexing="ij")
+        self.index = []
+        for o in range(order + 1):
+            keep = (aa >= bb) if o == 0 else np.ones_like(aa, dtype=bool)
+            a, b = aa[keep], bb[keep]
+            t = np.arange(n_times - o)
+            rows = np.broadcast_to(o * d + a - b, (len(t), len(a)))
+            cols = t[:, None] * d + b[None, :]
+            self.index.append((a, b, rows, cols))
+
+    def sample_precision(self, V, rs):
+        """Draw the innovation precision given the current factor trajectories"""
+        diffs = self.D @ V
+        W = np.linalg.inv(np.eye(self.d) + diffs.T @ diffs)
+        W = (W + W.T) / 2
+        df = self.d + diffs.shape[0]
+        return np.atleast_2d(wishart.rvs(df=df, scale=W, random_state=rs))
+
+    def sample_factors(self, Rt, Wt, U, precision, rs):
+        """Draw all time-points' factor vectors jointly.
+
+        Args:
+            Rt (np.ndarray): times x users ratings with missing entries set to 0
+            Wt (np.ndarray): times x users observation precision of each entry, 0 where missing
+            U (np.ndarray): users x factors matrix
+            precision (np.ndarray): innovation precision
+            rs (np.random.RandomState): random state
+        """
+
+        T, d, bw = self.T, self.d, self.bandwidth
+        outer = (U[:, :, None] * U[:, None, :]).reshape(-1, d * d)
+        data_precision = (Wt @ outer).reshape(T, d, d)
+        rhs = ((Wt * Rt) @ U).ravel()
+
+        ab = np.zeros((bw + 1, T * d))
+        for o, (a, b, rows, cols) in enumerate(self.index):
+            block = self.k_diags[o][:, None, None] * precision[None]
+            if o == 0:
+                block = block + data_precision + self.ridge * np.eye(d)
+            ab[rows, cols] = block[:, a, b]
+
+        chol = cholesky_banded(ab, lower=True)
+        mean = cho_solve_banded((chol, True), rhs)
+        # Solve L^T x = z using the upper banded layout of L^T
+        upper = np.zeros_like(chol)
+        for k in range(bw + 1):
+            upper[bw - k, k:] = chol[k, : T * d - k]
+        noise = solve_banded((0, bw), upper, rs.standard_normal(T * d))
+        return (mean + noise).reshape(T, d)
+
+
+def bpmf_gibbs(
+    R,
+    M,
+    n_factors,
+    n_samples,
+    burn_in,
+    rs,
+    beta0=2.0,
+    a0=1.0,
+    b0=1.0,
+    verbose=False,
+    temporal_order=None,
+    user_noise=False,
+):
+    """Gibbs sampler for Bayesian probabilistic matrix factorization (Salakhutdinov & Mnih, 2008), with the observation precision sampled rather than fixed.
+
+    Expects standardized ratings: R has missing entries set to 0 and M is a binary mask (1 = observed). Unlike `sgd` and `mult` this is plain numpy rather than numba: every step is a batched BLAS/LAPACK call, so there is no per-entry loop to compile.
+
+    Args:
+        R (np.ndarray): users x items standardized ratings, 0 where missing
+        M (np.ndarray): users x items binary mask
+        n_factors (int): number of latent factors
+        n_samples (int): number of posterior samples to keep
+        burn_in (int): number of initial sweeps to discard
+        rs (np.random.RandomState): random state
+        beta0 (float): strength of the prior on the factor means
+        a0 (float): shape of the Gamma prior on the observation precision
+        b0 (float): rate of the Gamma prior on the observation precision
+        verbose (bool): print progress
+        temporal_order (None/int): None treats items as exchangeable. 1 or 2 treats them as equally spaced time-points with a smoothness prior of that order; see `_TemporalPrior`
+        user_noise (bool): give every user their own observation precision instead of one shared value. The precisions are drawn from a common Gamma distribution whose shape and rate are also sampled, so each user's estimate is shrunk toward the group and the amount of shrinkage is learned. Noisier users then count for less when the item factors are updated
+
+    Returns:
+        dict: posterior mean and variance of the predictions, posterior mean factors, mean noise variance (one value, or one per user with `user_noise`), and per-sweep training RMSE and observation precision
+    """
+
+    n_users, n_items = R.shape
+    Rt = np.ascontiguousarray(R.T)
+    real = M
+    n_obs = real.sum()
+    n_obs_user = real.sum(axis=1)
+    U = 0.1 * rs.standard_normal((n_users, n_factors))
+    V = 0.1 * rs.standard_normal((n_items, n_factors))
+    alpha = np.ones((n_users, 1)) if user_noise else 1.0
+    # Group-level Gamma(shape, rate) that the per-user precisions are drawn from
+    group_shape, group_rate = 2.0, 2.0
+    shape_grid = np.array([0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0])
+    temporal = (
+        None
+        if temporal_order is None
+        else _TemporalPrior(n_items, n_factors, temporal_order)
+    )
+
+    pred_sum = np.zeros((n_users, n_items))
+    pred_sq_sum = np.zeros((n_users, n_items))
+    U_sum, V_sum = np.zeros_like(U), np.zeros_like(V)
+    noise_var_sum = np.zeros(n_users) if user_noise else 0.0
+    total = burn_in + n_samples
+    rmse_history, alpha_history = np.zeros(total), np.zeros(total)
+
+    for this_iter in range(total):
+        W = alpha * M
+        Wt = np.ascontiguousarray(W.T)
+
+        mean_u, precision_u = _sample_normal_wishart(U, beta0, n_factors, rs)
+        U = _sample_factors(R, W, V, mean_u, precision_u, rs)
+        if temporal is None:
+            mean_v, precision_v = _sample_normal_wishart(V, beta0, n_factors, rs)
+            V = _sample_factors(Rt, Wt, U, mean_v, precision_v, rs)
+        else:
+            precision_v = temporal.sample_precision(V, rs)
+            V = temporal.sample_factors(Rt, Wt, U, precision_v, rs)
+
+        pred = U @ V.T
+        sse_user = np.sum(real * (R - pred) ** 2, axis=1)
+        sse = sse_user.sum()
+        if user_noise:
+            alpha = rs.gamma(
+                group_shape + n_obs_user / 2, 1.0 / (group_rate + sse_user / 2)
+            )
+            # The rate has a conjugate Gamma update. The shape does not, so it is drawn from its conditional evaluated on a grid
+            group_rate = rs.gamma(b0 + n_users * group_shape, 1.0 / (b0 + alpha.sum()))
+            log_p = (
+                n_users * (shape_grid * np.log(group_rate) - gammaln(shape_grid))
+                + (shape_grid - 1) * np.log(alpha).sum()
+            )
+            p = np.exp(log_p - log_p.max())
+            group_shape = rs.choice(shape_grid, p=p / p.sum())
+            noise_var = 1.0 / alpha
+            alpha = alpha[:, None]
+        else:
+            alpha = rs.gamma(a0 + n_obs / 2, 1.0 / (b0 + sse / 2))
+            noise_var = 1.0 / alpha
+        rmse_history[this_iter] = np.sqrt(sse / n_obs)
+        alpha_history[this_iter] = np.mean(alpha)
+
+        if this_iter >= burn_in:
+            pred_sum += pred
+            pred_sq_sum += pred**2
+            U_sum += U
+            V_sum += V
+            noise_var_sum += noise_var
+
+        if verbose and this_iter > 0 and this_iter % 50 == 0:
+            phase = "burn-in" if this_iter < burn_in else "sampling"
+            print(
+                f"Iter: {this_iter} ({phase})  Train RMSE (std units): {rmse_history[this_iter]:.4f}  Noise precision: {alpha:.3f}"
+            )
+
+    pred_mean = pred_sum / n_samples
+    return {
+        "pred_mean": pred_mean,
+        "pred_var": np.maximum(pred_sq_sum / n_samples - pred_mean**2, 0.0),
+        "noise_var": noise_var_sum / n_samples,
+        "U": U_sum / n_samples,
+        "V": V_sum / n_samples,
+        "rmse_history": rmse_history,
+        "alpha_history": alpha_history,
+    }

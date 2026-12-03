@@ -13,7 +13,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from neighbors import KNN, Base, Mean, NNMF_mult, NNMF_sgd, create_sparse_mask
+from neighbors import (
+    BPMF,
+    KNN,
+    Base,
+    Mean,
+    NNMF_mult,
+    NNMF_sgd,
+    create_sparse_mask,
+)
 
 
 def verify_fit(fit_kwargs):
@@ -248,6 +256,18 @@ def test_knn(model, dilate_by_nsamples, n_mask_items, k, metric):
     verify_transform(model)
 
 
+def test_knn_integer_ratings_with_fully_observed_item():
+    """With integer ratings, an item that every user rated keeps an integer column after masking. Predictions for it are floats and should not raise"""
+    rng = np.random.RandomState(0)
+    data = pd.DataFrame(rng.randint(0, 100, size=(20, 10)))
+    mask = create_sparse_mask(data, 0.3, random_state=0)
+    mask.iloc[:, 0] = True
+    model = KNN(data, mask=mask, verbose=False)
+    model.fit()
+    assert model.predictions.notnull().all().all()
+    assert all(dtype.kind == "f" for dtype in model.predictions.dtypes)
+
+
 def test_nmf_mult(model, dilate_by_nsamples, n_mask_items, n_factors, n_iterations):
     """Test NNMF_mult model"""
     if not isinstance(model, NNMF_mult):
@@ -408,13 +428,250 @@ def test_nmf_sgd(model, dilate_by_nsamples, n_mask_items, n_factors, n_iteration
     plt.close("all")
 
 
-def test_knn_integer_ratings_with_fully_observed_item():
-    """With integer ratings, an item that every user rated keeps an integer column after masking. Predictions for it are floats and should not raise"""
+def simulate_low_rank(n_users=60, n_items=80, rank=3, noise_std=1.0, seed=0):
+    """Low-rank ratings plus Gaussian noise, so the true noise level is known"""
+    rng = np.random.RandomState(seed)
+    signal = rng.normal(size=(n_users, rank)) @ rng.normal(size=(rank, n_items))
+    signal = 50 + 10 * signal
+    data = pd.DataFrame(signal + rng.normal(scale=noise_std, size=signal.shape))
+    data.index.name, data.columns.name = "User", "Item"
+    return data, signal
+
+
+def test_bpmf(model, dilate_by_nsamples, n_mask_items, n_factors):
+    """Test BPMF model"""
+    if not isinstance(model, BPMF):
+        pytest.skip("Skip non BPMF - OK")
+    model.fit(
+        n_factors=n_factors,
+        n_samples=20,
+        burn_in=10,
+        dilate_by_nsamples=dilate_by_nsamples,
+    )
+    assert model.is_fit
+    assert model.n_factors == (50 if n_factors is None else n_factors)
+    assert model.user_vecs.shape == (model.n_users, model.n_factors)
+    assert model.item_vecs.shape == (model.n_factors, model.n_items)
+    assert len(model.error_history) == 30
+    verify_results(model.summary(), model)
+    verify_plotting(model)
+    verify_transform(model)
+    model.plot_learning()
+    model.plot_factors()
+    plt.close("all")
+
+    # Uncertainty estimates
+    for std in [model.posterior_std, model.predictive_std]:
+        assert std.shape == model.data.shape
+        assert (std > 0).all().all()
+    assert (model.predictive_std >= model.posterior_std).all().all()
+    lower, upper = model.prediction_interval()
+    assert (lower <= model.predictions).all().all()
+    assert (upper >= model.predictions).all().all()
+    narrow_lower, narrow_upper = model.prediction_interval(level=0.5, kind="posterior")
+    assert ((narrow_upper - narrow_lower) <= (upper - lower)).all().all()
+    with pytest.raises(ValueError, match="level"):
+        model.prediction_interval(level=1.5)
+    with pytest.raises(ValueError, match="kind"):
+        model.prediction_interval(kind="credible")
+
+
+def test_bpmf_reproducible(simulate_wide_data):
+    """Unlike the NNMF models random_state controls the entire fit"""
+    fits = []
+    for _ in range(2):
+        model = BPMF(simulate_wide_data, n_mask_items=0.5, random_state=2)
+        model.fit(n_samples=20, burn_in=10)
+        fits.append(model.predictions.to_numpy())
+    np.testing.assert_array_equal(fits[0], fits[1])
+
+
+def test_bpmf_validates_fit_args(simulate_wide_data):
+    model = BPMF(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    with pytest.raises(TypeError, match="n_factors"):
+        model.fit(n_factors=0)
+    with pytest.raises(TypeError, match="n_factors"):
+        model.fit(n_factors=5.0)
+    with pytest.raises(ValueError, match="n_samples"):
+        model.fit(n_samples=0)
+    with pytest.raises(ValueError, match="burn_in"):
+        model.fit(burn_in=-1)
+
+
+def test_bpmf_recovers_known_structure():
+    """On low-rank data with known Gaussian noise the model should recover the signal better than the item mean, estimate the noise level, and produce calibrated intervals"""
+    noise_std = 5.0
+    data, signal = simulate_low_rank(noise_std=noise_std)
+    actual = data.to_numpy()
+
+    def coverage(model, target, kind):
+        lower, upper = model.prediction_interval(level=0.95, kind=kind)
+        covered = (target >= lower.to_numpy()) & (target <= upper.to_numpy())
+        return covered[~model.mask.to_numpy()].mean()
+
+    # With the true number of factors both kinds of interval are calibrated
+    model = BPMF(data, n_mask_items=0.5, random_state=1, verbose=False)
+    model.fit(n_factors=3, clip_predictions=False)
+    baseline = Mean(data, mask=model.mask, verbose=False)
+    baseline.fit()
+    assert model.score(by_user=False) < 0.5 * baseline.score(by_user=False)
+    assert abs(model.noise_std - noise_std) / noise_std < 0.1
+    assert 0.92 < coverage(model, actual, "predictive") < 0.98
+    assert 0.92 < coverage(model, signal, "posterior") < 0.98
+
+    # With more factors than the data have, the surplus factors absorb some noise. The predictive interval for a new rating stays calibrated, but noise is underestimated and the posterior interval for the noise-free rating becomes conservative
+    surplus = BPMF(data, mask=model.mask, random_state=1, verbose=False)
+    surplus.fit(n_factors=10, clip_predictions=False)
+    assert surplus.score(by_user=False) < 0.5 * baseline.score(by_user=False)
+    assert 0.92 < coverage(surplus, actual, "predictive") < 0.98
+    assert surplus.noise_std < model.noise_std
+    assert coverage(surplus, signal, "posterior") > 0.95
+
+
+def test_bpmf_is_scale_invariant():
+    """Ratings are standardized internally, so rescaling the data only rescales the predictions"""
+    data, _ = simulate_low_rank(noise_std=5.0)
+    small = BPMF(data, n_mask_items=0.5, random_state=3, verbose=False)
+    small.fit(n_samples=30, burn_in=20, clip_predictions=False)
+    big = BPMF(data * 100 - 7, mask=small.mask, random_state=3, verbose=False)
+    # Same seed, but the mask draw consumed random numbers in `small` only, so realign the streams
+    big.random_state = np.random.RandomState(3)
+    small = BPMF(data, mask=small.mask, random_state=3, verbose=False)
+    small.fit(n_samples=30, burn_in=20, clip_predictions=False)
+    big.fit(n_samples=30, burn_in=20, clip_predictions=False)
+    np.testing.assert_allclose(
+        big.predictions.to_numpy(), small.predictions.to_numpy() * 100 - 7, rtol=1e-6
+    )
+
+
+def test_bpmf_clipping(simulate_wide_data):
+    """BPMF shares the NNMF clipping behavior"""
+    unclipped = BPMF(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    unclipped.fit(n_samples=20, burn_in=10, clip_predictions=False)
+    lo, hi = 20.0, 100.0
+    clipped = BPMF(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    clipped.fit(n_samples=20, burn_in=10, clip_range=(lo, hi))
+    np.testing.assert_allclose(
+        clipped.predictions.to_numpy(), unclipped.predictions.clip(lo, hi).to_numpy()
+    )
+    lower, upper = clipped.prediction_interval()
+    assert (lower >= lo).all().all() and (upper <= hi).all().all()
+
+
+def simulate_smooth_timeseries(n_users=30, n_times=200, rank=3, noise_std=3.0, seed=0):
+    """Ratings over time built from a few smooth time courses that users weight differently, plus Gaussian noise"""
+    rng = np.random.RandomState(seed)
+    t = np.linspace(0, 1, n_times)
+    courses = np.stack(
+        [np.sin(2 * np.pi * (k + 1) * t + rng.uniform(0, np.pi)) for k in range(rank)]
+    )
+    signal = 50 + 15 * rng.normal(size=(n_users, rank)) @ courses
+    data = pd.DataFrame(signal + rng.normal(scale=noise_std, size=signal.shape))
+    data.index.name, data.columns.name = "User", "Item"
+    return data
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_bpmf_temporal_prior(order):
+    """On smooth time-series the temporal prior should beat treating time-points as exchangeable, without dilation, and keep intervals calibrated"""
+    data = simulate_smooth_timeseries()
+    plain = BPMF(data, n_mask_items=0.9, random_state=0, verbose=False)
+    plain.fit(n_factors=5, clip_predictions=False)
+    temporal = BPMF(data, mask=plain.mask, random_state=0, verbose=False)
+    temporal.fit(n_factors=5, temporal_order=order, clip_predictions=False)
+    assert temporal.temporal_order == order
+    assert not temporal.is_mask_dilated
+    assert temporal.score(by_user=False) < 0.75 * plain.score(by_user=False)
+
+    missing = ~temporal.mask.to_numpy()
+    actual = data.to_numpy()
+    lower, upper = temporal.prediction_interval(level=0.95)
+    covered = (actual >= lower.to_numpy()) & (actual <= upper.to_numpy())
+    assert 0.9 < covered[missing].mean() < 0.99
+
+
+def test_bpmf_temporal_prior_validation():
+    data = simulate_smooth_timeseries(n_times=40)
+    model = BPMF(data, n_mask_items=0.5, random_state=0, verbose=False)
+    with pytest.raises(ValueError, match="temporal order"):
+        model.fit(n_factors=3, temporal_order=3)
+
+
+def test_bpmf_user_noise():
+    """With `user_noise` the model recovers which users are noisy, predicts the underlying ratings better because noisy users count for less, and gives every user reasonable interval coverage"""
     rng = np.random.RandomState(0)
-    data = pd.DataFrame(rng.randint(0, 100, size=(20, 10)))
-    mask = create_sparse_mask(data, 0.3, random_state=0)
-    mask.iloc[:, 0] = True
-    model = KNN(data, mask=mask, verbose=False)
-    model.fit()
-    assert model.predictions.notnull().all().all()
-    assert all(dtype.kind == "f" for dtype in model.predictions.dtypes)
+    n_users, n_items = 60, 80
+    signal = 50 + 10 * rng.normal(size=(n_users, 3)) @ rng.normal(size=(3, n_items))
+    true_std = np.exp(rng.normal(np.log(5), 0.8, size=n_users))
+    data = pd.DataFrame(signal + rng.normal(size=signal.shape) * true_std[:, None])
+
+    shared = BPMF(data, n_mask_items=0.5, random_state=0, verbose=False)
+    shared.fit(n_factors=3, clip_predictions=False)
+    assert shared.user_noise_std is None
+    per_user = BPMF(data, mask=shared.mask, random_state=0, verbose=False)
+    per_user.fit(n_factors=3, user_noise=True, clip_predictions=False)
+
+    assert list(per_user.user_noise_std.index) == list(data.index)
+    assert np.corrcoef(per_user.user_noise_std, true_std)[0, 1] > 0.9
+
+    missing = ~shared.mask.to_numpy()
+
+    def signal_rmse(model):
+        return np.sqrt(np.mean((model.predictions.to_numpy() - signal)[missing] ** 2))
+
+    assert signal_rmse(per_user) < 0.75 * signal_rmse(shared)
+
+    def worst_user_coverage(model):
+        lower, upper = model.prediction_interval(level=0.95)
+        actual = data.to_numpy()
+        covered = (actual >= lower.to_numpy()) & (actual <= upper.to_numpy())
+        return ((covered & missing).sum(axis=1) / missing.sum(axis=1)).min()
+
+    assert worst_user_coverage(shared) < 0.6
+    assert worst_user_coverage(per_user) > 0.7
+
+    # Noisier users get wider intervals
+    width = per_user.predictive_std.mean(axis=1)
+    assert np.corrcoef(width, true_std)[0, 1] > 0.9
+
+
+def test_bpmf_slow_features():
+    """Slow features computed from a sparse fit recover time courses with known timescales, ordered slowest first, and which users' ratings change slowly"""
+    rng = np.random.RandomState(0)
+    n_users, n_times, rhos = 40, 400, [0.995, 0.95, 0.6]
+    courses = np.zeros((n_times, len(rhos)))
+    for j, rho in enumerate(rhos):
+        value = rng.normal()
+        for t in range(n_times):
+            value = rho * value + np.sqrt(1 - rho**2) * rng.normal()
+            courses[t, j] = value
+    courses = (courses - courses.mean(axis=0)) / courses.std(axis=0)
+    weights = 8 * rng.normal(size=(n_users, 3)) * rng.uniform(0.3, 1.7, (n_users, 3))
+    signal = 50 + weights @ courses.T
+    data = pd.DataFrame(signal + 5 * rng.normal(size=signal.shape))
+    step = np.mean(np.diff(courses, axis=0) ** 2, axis=0)
+    true_user_autocorr = 1 - (weights**2 @ step / (weights**2).sum(axis=1)) / 2
+
+    model = BPMF(data, n_mask_items=0.5, random_state=0, verbose=False)
+    with pytest.raises(ValueError):
+        model.slow_features()
+    model.fit(n_factors=8, temporal_order=1, clip_predictions=False)
+    out = model.slow_features(n_components=3)
+
+    assert out["features"].shape == (n_times, 3)
+    assert out["weights"].shape == (n_users, 3)
+    assert list(out["users"].index) == list(data.index)
+    features = out["features"].to_numpy()
+    # Unit variance, uncorrelated, slowest first
+    assert np.allclose(features.T @ features / n_times, np.eye(3), atol=1e-6)
+    assert out["components"]["timescale"].is_monotonic_decreasing
+    for j in range(3):
+        assert abs(np.corrcoef(features[:, j], courses[:, j])[0, 1]) > 0.85
+    # Features and weights reproduce the predicted curves
+    curves = model._pred_mean - model._pred_mean.mean(axis=1, keepdims=True)
+    rebuilt = out["weights"].to_numpy() @ features.T
+    assert np.sqrt(np.mean((rebuilt - curves) ** 2)) < 0.1 * curves.std()
+    assert np.corrcoef(out["users"]["autocorrelation"], true_user_autocorr)[0, 1] > 0.9
+
+    # Defaults keep enough components to explain the requested variance
+    assert model.slow_features(variance=0.9)["components"]["variance"].sum() >= 0.9

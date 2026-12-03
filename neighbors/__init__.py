@@ -1,6 +1,6 @@
 # flake8: noqa
 from .base import Base, BaseNMF
-from .models import Mean, KNN, NNMF_mult, NNMF_sgd
+from .models import Mean, KNN, NNMF_mult, NNMF_sgd, BPMF
 from .utils import (
     create_user_item_matrix,
     invert_user_item_matrix,
