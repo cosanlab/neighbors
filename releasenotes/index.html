@@ -1139,6 +1139,7 @@
 <li><code>BPMF.fit()</code> options: <code>temporal_order</code> puts a learned smoothness prior over time-points for time-series data, as an alternative to dilation that keeps the uncertainty estimates calibrated; <code>user_noise</code> learns a separate noise level for every user, available afterwards in <code>.user_noise_std</code></li>
 <li><code>BPMF.slow_features()</code> summarizes a time-series fit as time courses ordered from slowest to fastest changing, with a timescale for each component and each user</li>
 <li>New <code>BPTF</code> model: Bayesian probabilistic tensor factorization for users x items x contexts data, passed as a dictionary of users x items dataframes. <code>temporal_order</code> is available here too, for several measures rated over the same time-points</li>
+<li><code>BPMF</code> and <code>BPTF</code> run 4 independent chains by default (<code>fit(n_chains=...)</code>) and pool them into one posterior. On sparse or spiky data a single chain can get stuck in one of several modes, and pooling chains improves accuracy and interval calibration where running longer does not. <code>.rhat</code> reports, for every prediction, how far the chains disagree</li>
 <li>New <a href="../models/bpmf/">model guides</a> for <code>BPMF</code> and <code>BPTF</code> describing the models, the math, and how to use them</li>
 <li>Fix <code>KNN</code> raising <code>TypeError</code> on integer ratings when at least one item was rated by every user</li>
 </ul>

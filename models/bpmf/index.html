@@ -555,6 +555,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#several-chains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several chains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#differences-from-the-original-paper" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1134,6 +1145,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#several-chains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several chains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#differences-from-the-original-paper" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1325,6 +1347,18 @@ r_{ij} \mid \mathbf{u}_i, \mathbf{v}_j, \alpha \;\sim\; \mathcal{N}\!\left(\math
 <li><code>.posterior_std</code> is the uncertainty about the <em>underlying</em> rating, with rating noise removed.</li>
 <li><code>.predictive_std</code> adds the estimated rating noise. It describes where an <em>actual</em> rating would fall, and is the one to compare against held-out ratings.</li>
 </ul>
+<h3 id="several-chains">Several chains</h3>
+<p>A single run of the sampler, a <em>chain</em>, explores the posterior from one random starting point. When the data pin the model down well, every chain finds the same answer. On sparse or spiky data, such as continuous ratings that sit flat and then jump to the end of the scale, the posterior can have several modes. A chain then settles in one mode and stays there however long it runs, so different chains give different predictions.</p>
+<p><code>fit()</code> therefore runs <code>n_chains</code> independent chains (4 by default) and pools them into one posterior, an equal mixture of the chains. With <span class="arithmatex">\(C\)</span> chains whose predictions and posterior variances are <span class="arithmatex">\(\hat{r}^{(c)}_{ij}\)</span> and <span class="arithmatex">\(\sigma^{2\,(c)}_{ij}\)</span>:</p>
+<div class="arithmatex">\[
+\begin{aligned}
+\hat{r}_{ij} &amp;= \frac{1}{C} \sum_{c=1}^{C} \hat{r}^{(c)}_{ij} \\
+\sigma^2_{ij,\ \mathrm{posterior}} &amp;= \frac{1}{C} \sum_{c=1}^{C} \sigma^{2\,(c)}_{ij} + \frac{1}{C} \sum_{c=1}^{C} \left(\hat{r}^{(c)}_{ij} - \hat{r}_{ij}\right)^2
+\end{aligned}
+\]</div>
+<p>Cells where the chains disagree get wider intervals. On data with a single mode, extra chains cost time and change little. On multimodal data, pooling makes predictions more accurate and intervals better calibrated, while running one chain longer does neither.</p>
+<p><code>.rhat</code> holds the Gelman-Rubin statistic for every prediction: the spread between chains relative to the spread within them. Values near 1 mean the chains agree; values above about 1.1 mean they settled on different answers. Because the pooled posterior already includes that disagreement, a high <code>.rhat</code> is not an error. It marks the predictions the data leave most ambiguous.</p>
+<p>The factors are not pooled. Each chain can rotate or reorder its factors without changing its predictions, so averaging factors across chains is meaningless, and <code>.user_vecs</code> and <code>.item_vecs</code> come from the first chain.</p>
 <h3 id="differences-from-the-original-paper">Differences from the original paper</h3>
 <ul>
 <li><strong>The noise precision is sampled.</strong> The paper fixes <span class="arithmatex">\(\alpha\)</span>, which only works on a known rating scale.</li>
@@ -1350,7 +1384,8 @@ r_{ij} \mid \mathbf{u}_i, \mathbf{v}_j, \alpha \;\sim\; \mathcal{N}\!\left(\math
 <p><code>fit()</code> needs no tuning in most cases. The arguments that matter:</p>
 <ul>
 <li><code>n_factors</code>: defaults to all factors (the smaller of the number of users and items), capped at 50. More is rarely harmful; the cost of a sweep grows with the cube of this number.</li>
-<li><code>n_samples</code> and <code>burn_in</code>: number of sweeps kept and discarded. Defaults are 200 and 100.</li>
+<li><code>n_samples</code> and <code>burn_in</code>: number of sweeps kept and discarded in each chain. Defaults are 200 and 100.</li>
+<li><code>n_chains</code>: number of independent chains to pool; see <a href="#several-chains">Several chains</a>. Defaults to 4. Chains run one after another, so fitting takes <code>n_chains</code> times as long as one chain.</li>
 <li><code>clip_predictions</code> and <code>clip_range</code>: as for the <code>NNMF</code> models.</li>
 </ul>
 <h3 id="uncertainty">Uncertainty</h3>
@@ -1364,6 +1399,9 @@ r_{ij} \mid \mathbf{u}_i, \mathbf{v}_j, \alpha \;\sim\; \mathcal{N}\!\left(\math
 <span class="n">held_out</span> <span class="o">=</span> <span class="o">~</span><span class="n">model</span><span class="o">.</span><span class="n">mask</span>
 <span class="n">inside</span> <span class="o">=</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">data</span> <span class="o">&gt;=</span> <span class="n">lower</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">data</span> <span class="o">&lt;=</span> <span class="n">upper</span><span class="p">)</span>
 <span class="n">coverage</span> <span class="o">=</span> <span class="n">inside</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">held_out</span><span class="o">.</span><span class="n">values</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+<span class="c1"># Share of held-out predictions where the chains disagree</span>
+<span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">rhat</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">held_out</span><span class="o">.</span><span class="n">values</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">1.1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
 </code></pre></div>
 <p>Use <code>prediction_interval(kind="posterior")</code> for an interval on the underlying rating. With many more factors than the data support, surplus factors absorb some rating noise, which makes the posterior interval too wide and the noise estimate too small. The default predictive interval is not affected.</p>
 <h2 id="extensions">Extensions</h2>

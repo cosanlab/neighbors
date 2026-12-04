@@ -1058,6 +1058,7 @@
 
       <p>Bayesian probabilistic tensor factorization extends <code>BPMF</code> to data with a third dimension: the same users rating the same items in several <em>contexts</em>, e.g. several emotions, several questions about each stimulus, or several sessions. Each rating is modeled as a sum over factors of the product of a user, an item, and a context loading (a CP decomposition), so what is learned about a user or item in one context informs predictions in the others.</p>
 <p>Data are passed as a dictionary of users x items dataframes, one per context, which must all share the same users and items. Internally, and in every dataframe the model returns (<code>.predictions</code>, <code>.mask</code>, <code>.posterior_std</code>, etc), the tensor is laid out as a single users x (context, item) dataframe with two-level columns. This keeps masking, scoring, and plotting identical to the other models. Use <code>.predictions[context]</code> to get the users x items predictions for one context.</p>
+<p>As in <code>BPMF</code>, several chains are run and pooled (<code>n_chains</code>, default 4), <code>.rhat</code> reports how far they disagree for each prediction, and the factors (<code>.user_vecs</code>, <code>.item_vecs</code>, <code>.context_vecs</code>) come from the first chain.</p>
 <p>Ratings are standardized separately within each context and each context has its own noise level, so contexts can be on different scales. Because of that, overall error metrics from <code>.score()</code> and <code>.summary()</code> mix scales; prefer <code>.score_by_context()</code>.</p>
 <p>The implementation follows Xiong et al., 2010: https://www.cs.cmu.edu/~jgc/publication/PublicationPDF/Temporal_Collaborative_Filtering_With_Bayesian_Probabilidtic_Tensor_Factorization.pdf, without their temporal smoothness prior. Dilation is not supported.</p>
 
@@ -1068,6 +1069,8 @@
 <span class="sd">    Bayesian probabilistic tensor factorization extends `BPMF` to data with a third dimension: the same users rating the same items in several *contexts*, e.g. several emotions, several questions about each stimulus, or several sessions. Each rating is modeled as a sum over factors of the product of a user, an item, and a context loading (a CP decomposition), so what is learned about a user or item in one context informs predictions in the others.</span>
 
 <span class="sd">    Data are passed as a dictionary of users x items dataframes, one per context, which must all share the same users and items. Internally, and in every dataframe the model returns (`.predictions`, `.mask`, `.posterior_std`, etc), the tensor is laid out as a single users x (context, item) dataframe with two-level columns. This keeps masking, scoring, and plotting identical to the other models. Use `.predictions[context]` to get the users x items predictions for one context.</span>
+
+<span class="sd">    As in `BPMF`, several chains are run and pooled (`n_chains`, default 4), `.rhat` reports how far they disagree for each prediction, and the factors (`.user_vecs`, `.item_vecs`, `.context_vecs`) come from the first chain.</span>
 
 <span class="sd">    Ratings are standardized separately within each context and each context has its own noise level, so contexts can be on different scales. Because of that, overall error metrics from `.score()` and `.summary()` mix scales; prefer `.score_by_context()`.</span>
 
@@ -1143,6 +1146,7 @@
         <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">n_samples</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
         <span class="n">burn_in</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+        <span class="n">n_chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
         <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
@@ -1157,6 +1161,7 @@
 <span class="sd">            n_factors (int, optional): number of factors to learn. Defaults to None which uses 20, or the number of users or items if either is smaller. The default is larger than for `BPMF` because the same factors have to describe every context. Too few factors is the main way this model underperforms fitting each context separately, so if in doubt use more.</span>
 <span class="sd">            n_samples (int, optional): number of posterior samples to average over. Defaults to 200.</span>
 <span class="sd">            burn_in (int, optional): number of initial sweeps to discard before collecting samples. Defaults to 100.</span>
+<span class="sd">            n_chains (int, optional): number of independent chains to run and pool. On sparse or spiky data the posterior can have several modes, and a single chain tends to stay in one however long it runs; pooling chains averages over them, which makes predictions more accurate and intervals better calibrated. Chains run one after another, so fitting time grows in proportion. Agreement between chains is available afterwards in `.rhat`. Defaults to 4.</span>
 <span class="sd">            verbose (bool, optional): print information about sampling. Defaults to False.</span>
 <span class="sd">            dilate_by_nsamples (None): not supported; present for consistency with other models.</span>
 <span class="sd">            clip_predictions (bool, optional): clip predictions to the rating range. Defaults to True.</span>
@@ -1179,12 +1184,16 @@
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
                 <span class="s2">"n_factors must be a positive integer &lt; number of items and users"</span>
             <span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"n_samples"</span><span class="p">,</span> <span class="n">n_samples</span><span class="p">),</span> <span class="p">(</span><span class="s2">"burn_in"</span><span class="p">,</span> <span class="n">burn_in</span><span class="p">)]:</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[</span>
+            <span class="p">(</span><span class="s2">"n_samples"</span><span class="p">,</span> <span class="n">n_samples</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"burn_in"</span><span class="p">,</span> <span class="n">burn_in</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"n_chains"</span><span class="p">,</span> <span class="n">n_chains</span><span class="p">),</span>
+        <span class="p">]:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="p">(</span>
-                <span class="mi">1</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"n_samples"</span> <span class="k">else</span> <span class="mi">0</span>
+                <span class="mi">0</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"burn_in"</span> <span class="k">else</span> <span class="mi">1</span>
             <span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer (n_samples &gt; 0)"</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer (n_samples and n_chains &gt; 0)"</span>
                 <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">n_factors</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1210,13 +1219,16 @@
         <span class="n">scale</span><span class="p">[</span><span class="n">scale</span> <span class="o">==</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
         <span class="n">R</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="p">(</span><span class="n">X</span> <span class="o">-</span> <span class="n">center</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
 
-        <span class="n">out</span> <span class="o">=</span> <span class="n">bptf_gibbs</span><span class="p">(</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_chains</span> <span class="o">=</span> <span class="n">n_chains</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">run_chains</span><span class="p">(</span>
+            <span class="n">bptf_gibbs</span><span class="p">,</span>
+            <span class="n">n_chains</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="p">,</span>
             <span class="n">R</span><span class="p">,</span>
             <span class="n">M</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
             <span class="n">n_factors</span><span class="p">,</span>
             <span class="n">n_samples</span><span class="p">,</span>
             <span class="n">burn_in</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="p">,</span>
             <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
             <span class="n">temporal_order</span><span class="o">=</span><span class="n">temporal_order</span><span class="p">,</span>
         <span class="p">)</span>
@@ -1242,6 +1254,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">posterior_std</span> <span class="o">=</span> <span class="n">to_frame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"pred_var"</span><span class="p">])</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span>
         <span class="n">noise_var</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"noise_var"</span><span class="p">][</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="kc">None</span><span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">predictive_std</span> <span class="o">=</span> <span class="n">to_frame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"pred_var"</span><span class="p">]</span> <span class="o">+</span> <span class="n">noise_var</span><span class="p">)</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rhat</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">out</span><span class="p">[</span><span class="s2">"rhat"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">to_frame</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"rhat"</span><span class="p">])</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_predict</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">is_fit</span> <span class="o">=</span> <span class="kc">True</span>
@@ -1419,7 +1432,7 @@
 
 
 <h2 id="neighbors.models.BPTF.fit" class="doc doc-heading">
-<code class="highlight language-python"><span class="n">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">burn_in</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">temporal_order</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></code>
+<code class="highlight language-python"><span class="n">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">burn_in</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">n_chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">temporal_order</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></code>
 
 
 </h2>
@@ -1456,6 +1469,12 @@
         <td><code>int</code></td>
         <td><p>number of initial sweeps to discard before collecting samples. Defaults to 100.</p></td>
         <td><code>100</code></td>
+      </tr>
+      <tr>
+        <td><code>n_chains</code></td>
+        <td><code>int</code></td>
+        <td><p>number of independent chains to run and pool. On sparse or spiky data the posterior can have several modes, and a single chain tends to stay in one however long it runs; pooling chains averages over them, which makes predictions more accurate and intervals better calibrated. Chains run one after another, so fitting time grows in proportion. Agreement between chains is available afterwards in <code>.rhat</code>. Defaults to 4.</p></td>
+        <td><code>4</code></td>
       </tr>
       <tr>
         <td><code>verbose</code></td>
@@ -1496,6 +1515,7 @@
     <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">n_samples</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
     <span class="n">burn_in</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">n_chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
     <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
@@ -1510,6 +1530,7 @@
 <span class="sd">        n_factors (int, optional): number of factors to learn. Defaults to None which uses 20, or the number of users or items if either is smaller. The default is larger than for `BPMF` because the same factors have to describe every context. Too few factors is the main way this model underperforms fitting each context separately, so if in doubt use more.</span>
 <span class="sd">        n_samples (int, optional): number of posterior samples to average over. Defaults to 200.</span>
 <span class="sd">        burn_in (int, optional): number of initial sweeps to discard before collecting samples. Defaults to 100.</span>
+<span class="sd">        n_chains (int, optional): number of independent chains to run and pool. On sparse or spiky data the posterior can have several modes, and a single chain tends to stay in one however long it runs; pooling chains averages over them, which makes predictions more accurate and intervals better calibrated. Chains run one after another, so fitting time grows in proportion. Agreement between chains is available afterwards in `.rhat`. Defaults to 4.</span>
 <span class="sd">        verbose (bool, optional): print information about sampling. Defaults to False.</span>
 <span class="sd">        dilate_by_nsamples (None): not supported; present for consistency with other models.</span>
 <span class="sd">        clip_predictions (bool, optional): clip predictions to the rating range. Defaults to True.</span>
@@ -1532,12 +1553,16 @@
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
             <span class="s2">"n_factors must be a positive integer &lt; number of items and users"</span>
         <span class="p">)</span>
-    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"n_samples"</span><span class="p">,</span> <span class="n">n_samples</span><span class="p">),</span> <span class="p">(</span><span class="s2">"burn_in"</span><span class="p">,</span> <span class="n">burn_in</span><span class="p">)]:</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"n_samples"</span><span class="p">,</span> <span class="n">n_samples</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"burn_in"</span><span class="p">,</span> <span class="n">burn_in</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"n_chains"</span><span class="p">,</span> <span class="n">n_chains</span><span class="p">),</span>
+    <span class="p">]:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;</span> <span class="p">(</span>
-            <span class="mi">1</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"n_samples"</span> <span class="k">else</span> <span class="mi">0</span>
+            <span class="mi">0</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"burn_in"</span> <span class="k">else</span> <span class="mi">1</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer (n_samples &gt; 0)"</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a non-negative integer (n_samples and n_chains &gt; 0)"</span>
             <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">n_factors</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1563,13 +1588,16 @@
     <span class="n">scale</span><span class="p">[</span><span class="n">scale</span> <span class="o">==</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
     <span class="n">R</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="p">(</span><span class="n">X</span> <span class="o">-</span> <span class="n">center</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
 
-    <span class="n">out</span> <span class="o">=</span> <span class="n">bptf_gibbs</span><span class="p">(</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">n_chains</span> <span class="o">=</span> <span class="n">n_chains</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">run_chains</span><span class="p">(</span>
+        <span class="n">bptf_gibbs</span><span class="p">,</span>
+        <span class="n">n_chains</span><span class="p">,</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="p">,</span>
         <span class="n">R</span><span class="p">,</span>
         <span class="n">M</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
         <span class="n">n_factors</span><span class="p">,</span>
         <span class="n">n_samples</span><span class="p">,</span>
         <span class="n">burn_in</span><span class="p">,</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="p">,</span>
         <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
         <span class="n">temporal_order</span><span class="o">=</span><span class="n">temporal_order</span><span class="p">,</span>
     <span class="p">)</span>
@@ -1595,6 +1623,7 @@
     <span class="bp">self</span><span class="o">.</span><span class="n">posterior_std</span> <span class="o">=</span> <span class="n">to_frame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"pred_var"</span><span class="p">])</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span>
     <span class="n">noise_var</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="s2">"noise_var"</span><span class="p">][</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="kc">None</span><span class="p">]</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">predictive_std</span> <span class="o">=</span> <span class="n">to_frame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"pred_var"</span><span class="p">]</span> <span class="o">+</span> <span class="n">noise_var</span><span class="p">)</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">rhat</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">out</span><span class="p">[</span><span class="s2">"rhat"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">to_frame</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"rhat"</span><span class="p">])</span>
 
     <span class="bp">self</span><span class="o">.</span><span class="n">_predict</span><span class="p">()</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">is_fit</span> <span class="o">=</span> <span class="kc">True</span>
