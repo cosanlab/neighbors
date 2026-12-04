@@ -78,6 +78,25 @@ $$
 - `.posterior_std` is the uncertainty about the *underlying* rating, with rating noise removed.
 - `.predictive_std` adds the estimated rating noise. It describes where an *actual* rating would fall, and is the one to compare against held-out ratings.
 
+### Several chains
+
+A single run of the sampler, a *chain*, explores the posterior from one random starting point. When the data pin the model down well, every chain finds the same answer. On sparse or spiky data, such as continuous ratings that sit flat and then jump to the end of the scale, the posterior can have several modes. A chain then settles in one mode and stays there however long it runs, so different chains give different predictions.
+
+`fit()` therefore runs `n_chains` independent chains (4 by default) and pools them into one posterior, an equal mixture of the chains. With $C$ chains whose predictions and posterior variances are $\hat{r}^{(c)}_{ij}$ and $\sigma^{2\,(c)}_{ij}$:
+
+$$
+\begin{aligned}
+\hat{r}_{ij} &= \frac{1}{C} \sum_{c=1}^{C} \hat{r}^{(c)}_{ij} \\
+\sigma^2_{ij,\ \mathrm{posterior}} &= \frac{1}{C} \sum_{c=1}^{C} \sigma^{2\,(c)}_{ij} + \frac{1}{C} \sum_{c=1}^{C} \left(\hat{r}^{(c)}_{ij} - \hat{r}_{ij}\right)^2
+\end{aligned}
+$$
+
+Cells where the chains disagree get wider intervals. On data with a single mode, extra chains cost time and change little. On multimodal data, pooling makes predictions more accurate and intervals better calibrated, while running one chain longer does neither.
+
+`.rhat` holds the Gelman-Rubin statistic for every prediction: the spread between chains relative to the spread within them. Values near 1 mean the chains agree; values above about 1.1 mean they settled on different answers. Because the pooled posterior already includes that disagreement, a high `.rhat` is not an error. It marks the predictions the data leave most ambiguous.
+
+The factors are not pooled. Each chain can rotate or reorder its factors without changing its predictions, so averaging factors across chains is meaningless, and `.user_vecs` and `.item_vecs` come from the first chain.
+
 ### Differences from the original paper
 
 - **The noise precision is sampled.** The paper fixes $\alpha$, which only works on a known rating scale.
@@ -106,7 +125,8 @@ model.summary(dataset="missing")
 `fit()` needs no tuning in most cases. The arguments that matter:
 
 - `n_factors`: defaults to all factors (the smaller of the number of users and items), capped at 50. More is rarely harmful; the cost of a sweep grows with the cube of this number.
-- `n_samples` and `burn_in`: number of sweeps kept and discarded. Defaults are 200 and 100.
+- `n_samples` and `burn_in`: number of sweeps kept and discarded in each chain. Defaults are 200 and 100.
+- `n_chains`: number of independent chains to pool; see [Several chains](#several-chains). Defaults to 4. Chains run one after another, so fitting takes `n_chains` times as long as one chain.
 - `clip_predictions` and `clip_range`: as for the `NNMF` models.
 
 ### Uncertainty
@@ -122,6 +142,9 @@ lower, upper = model.prediction_interval(level=0.95)
 held_out = ~model.mask
 inside = (model.data >= lower) & (model.data <= upper)
 coverage = inside.values[held_out.values].mean()
+
+# Share of held-out predictions where the chains disagree
+(model.rhat.values[held_out.values] > 1.1).mean()
 ```
 
 Use `prediction_interval(kind="posterior")` for an interval on the underlying rating. With many more factors than the data support, surplus factors absorb some rating noise, which makes the posterior interval too wide and the noise estimate too small. The default predictive interval is not affected.

@@ -11,7 +11,7 @@ import seaborn as sns
 from numba.core.errors import NumbaPerformanceWarning
 from scipy.stats import norm
 
-from ._fit import bpmf_gibbs, bptf_gibbs, mult, sgd
+from ._fit import bpmf_gibbs, bptf_gibbs, mult, run_chains, sgd
 from .base import Base, BaseNMF
 from .utils import nanpdist
 
@@ -630,6 +630,8 @@ class BPMF(BaseNMF):
     **Note**: the uncertainty estimates assume every training rating is an independent observation. Fitting with `dilate_by_nsamples` breaks that assumption, because dilation fills in neighbouring time-points with copies of the observed ratings. Predictions still benefit from dilation, but the intervals become too narrow, increasingly so with larger dilation.
 
     Unlike the `NNMF` models, factors are not constrained to be non-negative, `random_state` fully controls the fit, and there is no convergence criterion: the sampler always runs `burn_in + n_samples` sweeps.
+
+    By default four independent chains are run and pooled (`n_chains`). Predictions and uncertainty come from all of them, and `.rhat` shows for every prediction how far the chains disagree (the Gelman-Rubin statistic; values above about 1.1 mean the chains settled on different answers). Factors can be rotated differently in each chain, so `.user_vecs` and `.item_vecs` come from the first chain only.
     """
 
     def __init__(
@@ -648,8 +650,10 @@ class BPMF(BaseNMF):
             data, mask, n_mask_items, random_state=random_state, verbose=verbose
         )
         self.n_factors = None
+        self.n_chains = None
         self.posterior_std = None
         self.predictive_std = None
+        self.rhat = None
 
     def __repr__(self):
         return f"{super().__repr__()[:-1]}, n_factors={self.n_factors})"
@@ -659,6 +663,7 @@ class BPMF(BaseNMF):
         n_factors=None,
         n_samples=200,
         burn_in=100,
+        n_chains=4,
         verbose=False,
         dilate_by_nsamples=None,
         clip_predictions=True,
@@ -674,6 +679,7 @@ class BPMF(BaseNMF):
             n_factors (int, optional): number of factors to learn. Defaults to None which, like the `NNMF` models, uses all factors (the smaller of the number of users and items), but capped at 50 because the cost of each sweep grows with the cube of the number of factors. Surplus factors are shrunk by the priors, so they cost time rather than accuracy.
             n_samples (int, optional): number of posterior samples to average over. Defaults to 200.
             burn_in (int, optional): number of initial sweeps to discard before collecting samples. Defaults to 100.
+            n_chains (int, optional): number of independent chains to run and pool. On sparse or spiky data the posterior can have several modes, and a single chain tends to stay in one however long it runs; pooling chains averages over them, which makes predictions more accurate and intervals better calibrated. Chains run one after another, so fitting time grows in proportion. Agreement between chains is available afterwards in `.rhat`. Defaults to 4.
             verbose (bool, optional): print information about sampling. Defaults to False.
             dilate_by_nsamples (int, optional): How many items to dilate by prior to training. Defaults to None.
             clip_predictions (bool, optional): clip predictions to the rating range. Defaults to True.
@@ -694,12 +700,16 @@ class BPMF(BaseNMF):
             raise TypeError(
                 "n_factors must be a positive integer < number of items and users"
             )
-        for name, value in [("n_samples", n_samples), ("burn_in", burn_in)]:
+        for name, value in [
+            ("n_samples", n_samples),
+            ("burn_in", burn_in),
+            ("n_chains", n_chains),
+        ]:
             if not isinstance(value, (int, np.integer)) or value < (
-                1 if name == "n_samples" else 0
+                0 if name == "burn_in" else 1
             ):
                 raise ValueError(
-                    f"{name} must be a non-negative integer (n_samples > 0)"
+                    f"{name} must be a non-negative integer (n_samples and n_chains > 0)"
                 )
 
         if n_factors is None:
@@ -723,13 +733,16 @@ class BPMF(BaseNMF):
 
         self.temporal_order = temporal_order
 
-        out = bpmf_gibbs(
+        self.n_chains = n_chains
+        out = run_chains(
+            bpmf_gibbs,
+            n_chains,
+            self.random_state,
             R,
             M.astype(np.float64),
             n_factors,
             n_samples,
             burn_in,
-            self.random_state,
             verbose=verbose,
             temporal_order=temporal_order,
             user_noise=user_noise,
@@ -765,10 +778,21 @@ class BPMF(BaseNMF):
         self.predictive_std = pd.DataFrame(
             predictive_std, index=self.data.index, columns=self.data.columns
         )
+        self.rhat = (
+            None
+            if out["rhat"] is None
+            else pd.DataFrame(
+                out["rhat"], index=self.data.index, columns=self.data.columns
+            )
+        )
 
         if verbose:
             print(f"\n\tFinal Norm Error: {np.round(100 * self._norm_rmse, 2)}%")
             print(f"\tEstimated noise SD: {np.round(self.noise_std, 3)}")
+            if self.rhat is not None:
+                print(
+                    f"\tPredictions where chains disagree (R-hat > 1.1): {np.round(100 * np.mean(out['rhat'] > 1.1), 1)}%"
+                )
 
         self._predict()
         self.is_fit = True
@@ -893,6 +917,8 @@ class BPTF(BPMF):
 
     Data are passed as a dictionary of users x items dataframes, one per context, which must all share the same users and items. Internally, and in every dataframe the model returns (`.predictions`, `.mask`, `.posterior_std`, etc), the tensor is laid out as a single users x (context, item) dataframe with two-level columns. This keeps masking, scoring, and plotting identical to the other models. Use `.predictions[context]` to get the users x items predictions for one context.
 
+    As in `BPMF`, several chains are run and pooled (`n_chains`, default 4), `.rhat` reports how far they disagree for each prediction, and the factors (`.user_vecs`, `.item_vecs`, `.context_vecs`) come from the first chain.
+
     Ratings are standardized separately within each context and each context has its own noise level, so contexts can be on different scales. Because of that, overall error metrics from `.score()` and `.summary()` mix scales; prefer `.score_by_context()`.
 
     The implementation follows Xiong et al., 2010: https://www.cs.cmu.edu/~jgc/publication/PublicationPDF/Temporal_Collaborative_Filtering_With_Bayesian_Probabilidtic_Tensor_Factorization.pdf, without their temporal smoothness prior. Dilation is not supported.
@@ -967,6 +993,7 @@ class BPTF(BPMF):
         n_factors=None,
         n_samples=200,
         burn_in=100,
+        n_chains=4,
         verbose=False,
         dilate_by_nsamples=None,
         clip_predictions=True,
@@ -981,6 +1008,7 @@ class BPTF(BPMF):
             n_factors (int, optional): number of factors to learn. Defaults to None which uses 20, or the number of users or items if either is smaller. The default is larger than for `BPMF` because the same factors have to describe every context. Too few factors is the main way this model underperforms fitting each context separately, so if in doubt use more.
             n_samples (int, optional): number of posterior samples to average over. Defaults to 200.
             burn_in (int, optional): number of initial sweeps to discard before collecting samples. Defaults to 100.
+            n_chains (int, optional): number of independent chains to run and pool. On sparse or spiky data the posterior can have several modes, and a single chain tends to stay in one however long it runs; pooling chains averages over them, which makes predictions more accurate and intervals better calibrated. Chains run one after another, so fitting time grows in proportion. Agreement between chains is available afterwards in `.rhat`. Defaults to 4.
             verbose (bool, optional): print information about sampling. Defaults to False.
             dilate_by_nsamples (None): not supported; present for consistency with other models.
             clip_predictions (bool, optional): clip predictions to the rating range. Defaults to True.
@@ -1003,12 +1031,16 @@ class BPTF(BPMF):
             raise TypeError(
                 "n_factors must be a positive integer < number of items and users"
             )
-        for name, value in [("n_samples", n_samples), ("burn_in", burn_in)]:
+        for name, value in [
+            ("n_samples", n_samples),
+            ("burn_in", burn_in),
+            ("n_chains", n_chains),
+        ]:
             if not isinstance(value, (int, np.integer)) or value < (
-                1 if name == "n_samples" else 0
+                0 if name == "burn_in" else 1
             ):
                 raise ValueError(
-                    f"{name} must be a non-negative integer (n_samples > 0)"
+                    f"{name} must be a non-negative integer (n_samples and n_chains > 0)"
                 )
 
         if n_factors is None:
@@ -1034,13 +1066,16 @@ class BPTF(BPMF):
         scale[scale == 0] = 1.0
         R = np.where(M, (X - center) / scale, 0.0)
 
-        out = bptf_gibbs(
+        self.n_chains = n_chains
+        out = run_chains(
+            bptf_gibbs,
+            n_chains,
+            self.random_state,
             R,
             M.astype(np.float64),
             n_factors,
             n_samples,
             burn_in,
-            self.random_state,
             verbose=verbose,
             temporal_order=temporal_order,
         )
@@ -1066,6 +1101,7 @@ class BPTF(BPMF):
         self.posterior_std = to_frame(np.sqrt(out["pred_var"]) * scale)
         noise_var = out["noise_var"][None, :, None]
         self.predictive_std = to_frame(np.sqrt(out["pred_var"] + noise_var) * scale)
+        self.rhat = None if out["rhat"] is None else to_frame(out["rhat"])
 
         self._predict()
         self.is_fit = True

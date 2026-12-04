@@ -413,7 +413,7 @@ def bpmf_gibbs(
         if verbose and this_iter > 0 and this_iter % 50 == 0:
             phase = "burn-in" if this_iter < burn_in else "sampling"
             print(
-                f"Iter: {this_iter} ({phase})  Train RMSE (std units): {rmse_history[this_iter]:.4f}  Noise precision: {alpha:.3f}"
+                f"Iter: {this_iter} ({phase})  Train RMSE (std units): {rmse_history[this_iter]:.4f}  Noise precision: {alpha_history[this_iter]:.3f}"
             )
 
     pred_mean = pred_sum / n_samples
@@ -540,3 +540,55 @@ def bptf_gibbs(
         "V": V_sum / n_samples,
         "rmse_history": rmse_history,
     }
+
+
+def run_chains(sampler, n_chains, rs, *args, verbose=False, **kwargs):
+    """Run independent Gibbs chains and pool them into one posterior.
+
+    Each chain starts from its own random initialization, with a seed drawn from `rs`, so the pooled fit is still fully determined by `rs`. On sparse or spiky data the posterior can have several modes and a single chain tends to stay in one of them however long it runs, so pooling chains is the remedy rather than running longer.
+
+    The pooled posterior is an equal mixture of the chains. Its mean is the average of the chain means, and its variance is the average within-chain variance plus the variance of the chain means, so cells where chains disagree get wider intervals.
+
+    Factors are not pooled: they can be rotated or permuted differently in each chain without changing the predictions, so averaging them across chains is meaningless. The factors of the first chain are returned.
+
+    Args:
+        sampler (callable): `bpmf_gibbs` or `bptf_gibbs`
+        n_chains (int): number of chains
+        rs (np.random.RandomState): random state used to seed each chain
+        *args: positional arguments for the sampler before `rs`: R, M, n_factors, n_samples, burn_in
+        verbose (bool): print progress
+        **kwargs: keyword arguments for the sampler
+
+    Returns:
+        dict: the sampler's outputs pooled across chains. Per-sweep histories become sweeps x chains arrays, and 'rhat' holds the Gelman-Rubin statistic for every prediction (None with a single chain)
+    """
+
+    n_samples = args[3]
+    seeds = rs.randint(np.iinfo(np.int32).max, size=n_chains)
+    outs = []
+    for chain, seed in enumerate(seeds):
+        if verbose and n_chains > 1:
+            print(f"Chain {chain + 1} of {n_chains}")
+        outs.append(
+            sampler(*args, np.random.RandomState(seed), verbose=verbose, **kwargs)
+        )
+
+    means = np.stack([out["pred_mean"] for out in outs])
+    within = np.mean([out["pred_var"] for out in outs], axis=0)
+    pooled = dict(outs[0])
+    pooled["pred_mean"] = means.mean(axis=0)
+    pooled["pred_var"] = within + means.var(axis=0)
+    pooled["noise_var"] = np.mean([out["noise_var"] for out in outs], axis=0)
+    for name in ["rmse_history", "alpha_history"]:
+        if name in pooled:
+            pooled[name] = np.stack([out[name] for out in outs], axis=1)
+
+    pooled["rhat"] = None
+    if n_chains > 1 and n_samples > 1:
+        # Gelman-Rubin on the predictions, which unlike the factors mean the same thing in every chain. The samplers return variances with denominator n, so rescale to the usual n - 1
+        W = within * n_samples / (n_samples - 1)
+        B_over_n = means.var(axis=0, ddof=1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rhat = np.sqrt(((n_samples - 1) / n_samples * W + B_over_n) / W)
+        pooled["rhat"] = np.where(W > 0, rhat, np.nan)
+    return pooled
