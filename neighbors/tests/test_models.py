@@ -497,6 +497,48 @@ def test_bpmf_validates_fit_args(simulate_wide_data):
         model.fit(n_samples=0)
     with pytest.raises(ValueError, match="burn_in"):
         model.fit(burn_in=-1)
+    with pytest.raises(ValueError, match="n_chains"):
+        model.fit(n_chains=0)
+
+
+def test_bpmf_pools_chains(simulate_wide_data):
+    """Chains are seeded from random_state and pooled into one posterior: the mean of the chain means, with the spread between chains added to the variance"""
+    from neighbors._fit import bpmf_gibbs
+
+    model = BPMF(simulate_wide_data, n_mask_items=0.5, random_state=2, verbose=False)
+    model.fit(n_factors=5, n_samples=20, burn_in=10, clip_predictions=False)
+    assert model.n_chains == 4
+    assert model.error_history.shape == (30, 4)
+    assert model.noise_precision_history.shape == (30, 4)
+    assert model.rhat.shape == model.data.shape
+    assert (model.rhat.stack() > 0.9).all()
+
+    # Re-run the four chains by hand from the same seeds
+    seeds = np.random.RandomState(2)
+    # Creating the mask draws from the random state first, so replay that before drawing the chain seeds
+    BPMF(simulate_wide_data, n_mask_items=0.5, random_state=seeds, verbose=False)
+    X = model.masked_data.to_numpy(dtype=float)
+    M = np.isfinite(X)
+    R = np.where(M, (X - model._center) / model._scale, 0.0)
+    chains = [
+        bpmf_gibbs(R, M.astype(float), 5, 20, 10, np.random.RandomState(seed))
+        for seed in seeds.randint(np.iinfo(np.int32).max, size=4)
+    ]
+    means = np.stack([c["pred_mean"] for c in chains])
+    within = np.mean([c["pred_var"] for c in chains], axis=0)
+    np.testing.assert_allclose(
+        model._pred_mean, means.mean(axis=0) * model._scale + model._center
+    )
+    np.testing.assert_allclose(
+        model.posterior_std.to_numpy(),
+        np.sqrt(within + means.var(axis=0)) * model._scale,
+    )
+    np.testing.assert_allclose(model.user_vecs, chains[0]["U"])
+
+    single = BPMF(simulate_wide_data, mask=model.mask, random_state=2, verbose=False)
+    single.fit(n_factors=5, n_samples=20, burn_in=10, n_chains=1)
+    assert single.rhat is None
+    assert single.error_history.shape == (30, 1)
 
 
 def test_bpmf_recovers_known_structure():
@@ -714,6 +756,8 @@ def test_bptf_fit_and_layout():
     assert model.item_vecs.shape == (3, 50)
     assert model.context_vecs.shape == (3, 3)
     assert list(model.noise_std.index) == model.contexts
+    assert model.rhat.columns.equals(model.data.columns)
+    assert model.error_history.shape == (30, 4)
     assert "n_contexts=3" in repr(model)
     verify_results(model.summary(), model)
     verify_transform(model)

@@ -43,7 +43,7 @@ $$
 \end{aligned}
 $$
 
-and symmetrically for items and contexts. The sampler cycles through the three sets, their hyperparameters, and the noise precisions. Predictions and uncertainty are computed from the sweeps exactly as for [`BPMF`](bpmf.md#predictions-and-uncertainty).
+and symmetrically for items and contexts. The sampler cycles through the three sets, their hyperparameters, and the noise precisions. Predictions and uncertainty are computed from the sweeps exactly as for [`BPMF`](bpmf.md#predictions-and-uncertainty), and several chains are pooled the same way (see [Several chains](bpmf.md#several-chains)). Pooling matters more here than for `BPMF`. With three sets of factors multiplied together there are more ways to explain the same ratings, so chains disagree more often, particularly on sparse time-series data. As in `BPMF`, `.user_vecs`, `.item_vecs` and `.context_vecs` come from the first chain.
 
 ## Usage
 
