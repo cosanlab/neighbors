@@ -114,7 +114,9 @@ jobs:
           uv run mkdocs build
           echo 'neighbors.cosanlab.com' > ./site/CNAME
 
+      # Pull requests only build the docs as a check; publishing them would put unmerged changes on the live site
       - name: Deploy docs
+        if: github.event_name == 'push'
         uses: peaceiris/actions-gh-pages@068dc23d9710f1ba62e86896f84735d869951305
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
