@@ -9,6 +9,7 @@ from .utils import (
     nanpdist,
     create_sparse_mask,
     estimate_performance,
+    tune_hyperparameters,
     flatten_dataframe,
     unflatten_dataframe,
     split_train_test,

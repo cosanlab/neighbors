@@ -1,5 +1,20 @@
 # Release Notes
 
+## Unreleased
+- `NNMF_sgd.fit()` accepts a new `use_bias` argument. With `use_bias=False` the mean rating and the per-user and per-item offsets are left out, so predictions are just the product of the non-negative factors: a plain non-negative matrix factorization trained with SGD ([#52](https://github.com/cosanlab/neighbors/issues/52)). The default `use_bias=True` keeps the bias terms
+- `NNMF_sgd.fit()` accepts a new `temporal_reg` argument for time-series data. It penalizes changes in the item factors (and item biases) between neighbouring time-points, as an alternative to `dilate_by_nsamples` that does not create extra training data and that also fills in time-points no user rated. The amount of smoothing is set by the value passed and is not learned; `BPMF(temporal_order=...)` remains the option that learns it
+- New `tune_hyperparameters` utility chooses `.fit()` arguments such as regularization strengths, `temporal_reg`, or `dilate_by_nsamples` by held-out error over a grid of candidate values. It splits data the same way as `estimate_performance`, and `nested=True` adds nested cross-validation for an estimate of out-of-sample performance that is not biased by the selection
+- `NNMF_sgd` trains roughly 4-8x faster. The training loop was rewritten to avoid allocating temporary arrays for every rating and to keep each item's factors contiguous in memory
+- Fixes to how `NNMF_sgd` is trained. **Note:** `NNMF_sgd` results will differ from previous versions
+    - The item factor update used the user factor that had just been updated, rather than its value before the update as in Funk SVD and [Surprise](https://surpriselib.com/). This made training diverge at learning rates only slightly above the default on some datasets
+    - Non-negativity was only enforced once per pass over the training data, so factors could be negative while training. It is now enforced after every update
+    - The global bias was the mean of the item means, which gives a rating more weight the fewer ratings its item has. It is now the mean of the observed ratings
+    - A mask whose rows or columns were ordered differently to the data's was aligned by label when masking the data but by position when training, so training read missing values and stopped with `.error_is_nan = True`. Training cells are now always taken from the masked data
+    - A diverged fit was not always flagged. Factors that overflowed during the last updates of a fit, or errors that became infinite rather than NaN, left `.error_is_nan` as `False`. Both are now caught. After a diverged fit `.error_history` only holds the iterations that completed, instead of being padded with zeros
+    - `n_iterations` below 1 and `n_factors` below 1 now raise a `ValueError` instead of returning an untrained model marked as fit
+- Fix held-out ratings influencing when `NNMF_sgd` and `NNMF_mult` stop training. The training error that the convergence check is based on was normalized by the range of *all* the data, including ratings held out by the mask. It is now normalized by the range of the observed ratings, so `.error_history` values and the number of iterations run can change slightly
+- Correct the `NNMF_sgd` documentation: the defaults are `n_iterations=1000` and `tol=1e-6`, and `random_state` controls the order ratings are visited in during training as well as the initialization
+
 ## 0.3.0
 - New `BPMF` model: Bayesian probabilistic matrix factorization ([Salakhutdinov & Mnih, 2008](https://www.cs.toronto.edu/~amnih/papers/bpmf.pdf)) trained via Gibbs sampling. It has no regularization hyper-parameters and provides per-prediction uncertainty through `.posterior_std`, `.predictive_std`, and `.prediction_interval()`
 - `BPMF.fit()` options: `temporal_order` puts a learned smoothness prior over time-points for time-series data, as an alternative to dilation that keeps the uncertainty estimates calibrated; `user_noise` learns a separate noise level for every user, available afterwards in `.user_noise_std`

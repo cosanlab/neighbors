@@ -10,8 +10,44 @@ from scipy.stats import wishart
 
 
 @nb.njit(cache=True, nogil=True)
+def smooth_time(values, strength):
+    """Smooth each column of `values` along its rows, in place, treating the rows as equally spaced time-points.
+
+    This is the exact minimizer of `||new - values||^2 + strength * sum_t ||new[t] - new[t - 1]||^2`: the closest trajectory to the current one once changes between neighbouring time-points are penalized. In optimization terms it is the proximal step for that penalty. Unlike a gradient step on the penalty it is stable for any `strength`, and it never turns a non-negative trajectory negative, because every new value is a weighted average (with non-negative weights) of the old ones.
+
+    Setting the gradient to zero gives the tridiagonal system `(I + strength * L) new = values`, where L is the second-difference matrix, solved here in one forward and one backward pass over time (the Thomas algorithm).
+
+    Args:
+        values (np.ndarray): time-points x columns array, modified in place
+        strength (float): how strongly to penalize changes between neighbouring time-points
+    """
+
+    n_times, n_cols = values.shape
+    if n_times < 2:
+        return
+    upper = np.empty(n_times)
+    rhs = np.empty(n_times)
+    for col in range(n_cols):
+        # Forward pass. The first and last time-points have one neighbour, the rest have two
+        pivot = 1.0 + strength
+        upper[0] = -strength / pivot
+        rhs[0] = values[0, col] / pivot
+        for t in range(1, n_times):
+            n_neighbours = 1.0 if t == n_times - 1 else 2.0
+            pivot = 1.0 + n_neighbours * strength + strength * upper[t - 1]
+            upper[t] = -strength / pivot
+            rhs[t] = (values[t, col] + strength * rhs[t - 1]) / pivot
+        # Backward pass
+        values[n_times - 1, col] = rhs[n_times - 1]
+        for t in range(n_times - 2, -1, -1):
+            values[t, col] = rhs[t] - upper[t] * values[t + 1, col]
+
+
+@nb.njit(cache=True, nogil=True)
 def sgd(
-    data,
+    ratings,
+    row_indices,
+    col_indices,
     seed,
     global_bias,
     data_range,
@@ -25,13 +61,22 @@ def sgd(
     item_bias_reg,
     item_fact_reg,
     n_iterations,
-    row_indices,
-    col_indices,
     learning_rate,
+    use_bias,
+    temporal_reg,
     verbose,
 ):
-    """SGD Update. This implementation is nearly identitical the the SVD implementation used by Simon Funk in the Netflix challenge and implemented in Surprise with a few small differences. We currently only support a single learning rate for all parameters (Surprise supports independent learning rates, but doesn't use them by default), we don't train in batched epochs but rather over *all* training data in each iteration, and we force user and item factor values to be >=0 after each pass over the training data."""
+    """SGD Update. This implementation is nearly identitical the the SVD implementation used by Simon Funk in the Netflix challenge and implemented in Surprise with a few small differences. We currently only support a single learning rate for all parameters (Surprise supports independent learning rates, but doesn't use them by default), we don't train in batched epochs but rather over *all* training data in each iteration, and we force user and item factor values to be >=0 after every update (projected SGD), so the factors are non-negative throughout training and not just at the end of it.
 
+    The training data are passed as three aligned 1d arrays, one element per observed rating: `ratings[n]` is the rating at `[row_indices[n], col_indices[n]]`. `user_vecs` is users x factors and `item_vecs` is items x factors, i.e. both hold one contiguous row per user/item. Every update reads and writes one user's and one item's factors, so this layout keeps each update within two contiguous stretches of memory. The factor updates are written as explicit loops rather than array expressions because numba allocates a temporary array for every array sub-expression, which costs more than the arithmetic when it happens once per rating.
+
+    `user_bias`, `user_vecs`, `item_bias` and `item_vecs` are updated in place. With `use_bias=False` the bias terms are never updated, so they stay at whatever was passed in (zeros for a model without biases).
+
+    With `temporal_reg > 0` the items are treated as equally spaced time-points and the loss gains the penalty `temporal_reg * sum_t ||item_vecs[t] - item_vecs[t - 1]||^2` (and the same for the item biases). It is applied once per pass over the training data by `smooth_time`, to every time-point at once. That matters for time-points with no ratings at all: the per-rating updates never touch them, so this is the only thing that moves their factors, and it sets them by interpolating between their neighbours.
+    """
+
+    n_ratings = len(ratings)
+    n_factors = user_vecs.shape[1]
     error_history = np.zeros(n_iterations)
     converged = False
     last_e = 0
@@ -39,11 +84,11 @@ def sgd(
     error_is_nan = False
     norm_rmse = np.inf
     delta = np.inf
+    this_iter = 0
     np.random.seed(seed)
     for this_iter in range(n_iterations):
         # Generate shuffled order to loop over training data
-        # Recall that row_indices and col_indices need to be looped over simultaneously to properly index each training value at [row, col]
-        training_indices = np.arange(len(row_indices))
+        training_indices = np.arange(n_ratings)
         np.random.shuffle(training_indices)
 
         if verbose and this_iter > 0 and this_iter % 10 == 0:
@@ -63,48 +108,66 @@ def sgd(
         # Loop over every data point in the training set, make a prediction, calculate error, and update biases and vectors
         # Very similar to Surprise's SVD implementation: https://github.com/NicolasHug/Surprise/blob/master/surprise/prediction_algorithms/matrix_factorization.pyx#L159
         # Because we're iterating an user-item combo at a time, track total error
-        total_error = 0
+        total_error = 0.0
         for idx in training_indices:
             u = row_indices[idx]
             i = col_indices[idx]
 
             prediction = global_bias + user_bias[u] + item_bias[i]
-            prediction += user_vecs[u, :] @ item_vecs[:, i]
+            for f in range(n_factors):
+                prediction += user_vecs[u, f] * item_vecs[i, f]
 
             # Use changes in e to determine tolerance
-            e = data[u, i] - prediction  # error
-            # Check if predictions have exploded resulting in NaN errors
+            e = ratings[idx] - prediction  # error
+            # Check if predictions have exploded resulting in NaN or infinite errors
             # and prevent propagation but breaking early
-            if np.isnan(e):
+            if not np.isfinite(e):
                 error_is_nan = True
                 break
 
             # Update biases
-            user_bias[u] += learning_rate * (e - user_bias_reg * user_bias[u])
-            item_bias[i] += learning_rate * (e - item_bias_reg * item_bias[i])
+            if use_bias:
+                user_bias[u] += learning_rate * (e - user_bias_reg * user_bias[u])
+                item_bias[i] += learning_rate * (e - item_bias_reg * item_bias[i])
 
-            # Update latent factors
-            user_vecs[u, :] += learning_rate * (
-                e * item_vecs[:, i] - user_fact_reg * user_vecs[u, :]
-            )
-            item_vecs[:, i] += learning_rate * (
-                e * user_vecs[u, :] - item_fact_reg * item_vecs[:, i]
-            )
+            # Update latent factors. Both gradients are evaluated at the factor values from before this update, as in Funk SVD and Surprise: https://github.com/NicolasHug/Surprise/blob/master/surprise/prediction_algorithms/matrix_factorization.pyx#L220
+            # Then force non-negativity by projecting each updated value back to >= 0. The comparisons are written so that NaNs are left alone and surface in the error check above
+            for f in range(n_factors):
+                user_fact = user_vecs[u, f]
+                item_fact = item_vecs[i, f]
+                new_user_fact = user_fact + learning_rate * (
+                    e * item_fact - user_fact_reg * user_fact
+                )
+                new_item_fact = item_fact + learning_rate * (
+                    e * user_fact - item_fact_reg * item_fact
+                )
+                if new_user_fact < 0:
+                    new_user_fact = 0.0
+                if new_item_fact < 0:
+                    new_item_fact = 0.0
+                user_vecs[u, f] = new_user_fact
+                item_vecs[i, f] = new_item_fact
 
             # Keep track of total squared error
-            total_error += np.power(e, 2)
+            total_error += e * e
 
         # Check if error was nan
         if error_is_nan:
             converged = False
+            # Drop the entries for this and later iterations, which were never computed
+            error_history = error_history[:this_iter]
             break
 
-        # Force non-negativity. Surprise does this per-epoch via re-initialization. We do this per sweep over all training data, e.g. see: https://github.com/NicolasHug/Surprise/blob/master/surprise/prediction_algorithms/matrix_factorization.pyx#L671
-        user_vecs = np.maximum(user_vecs, 0)
-        item_vecs = np.maximum(item_vecs, 0)
+        # Pull neighbouring time-points' factors (and biases) toward each other
+        if temporal_reg > 0:
+            smooth_time(item_vecs, learning_rate * temporal_reg)
+            if use_bias:
+                smooth_time(
+                    item_bias.reshape(len(item_bias), 1), learning_rate * temporal_reg
+                )
 
         # Normalize the current error with respect to the range of the dataset
-        rmse = np.sqrt(total_error / len(training_indices))
+        rmse = np.sqrt(total_error / n_ratings)
         norm_rmse = rmse / data_range
         error_history[this_iter] = norm_rmse
 

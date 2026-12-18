@@ -691,6 +691,18 @@ class BaseNMF(Base):
             lo, hi = observed.min().min(), observed.max().max()
         return np.clip(predictions, lo, hi)
 
+    def _training_range(self):
+        """Range (max - min) of the raw observed (training) ratings, used to normalize the training error.
+
+        This deliberately ignores held-out ratings, unlike `self.data_range` which spans all of the data. The normalized error decides when training stops, so computing it from all of the data would let the held-out ratings influence the fit. Falls back to 1 when every observed rating is the same.
+
+        Returns:
+            float: range of the observed ratings
+        """
+        observed = self.data[self.mask]
+        value_range = float(observed.max().max() - observed.min().min())
+        return value_range if value_range > 0 else 1.0
+
     def plot_learning(self, save=False):
         """
         Plot training error over iterations for diagnostic purposes

@@ -21,6 +21,7 @@ __all__ = [
     "nanpdist",
     "create_sparse_mask",
     "estimate_performance",
+    "tune_hyperparameters",
     "flatten_dataframe",
     "unflatten_dataframe",
     "split_train_test",
@@ -597,3 +598,212 @@ def estimate_performance(
         if timeit:
             col_order += ["duration"]
         return group_results[col_order], user_results
+
+
+def _train_test_splits(data, n_iter, n_folds, n_mask_items, random_state):
+    """Train/test dataframes for scoring a model out-of-sample, split the same way `estimate_performance` does: dense data are randomly masked `n_iter` times, sparse data have their observed values split into `n_folds` folds."""
+
+    if get_sparsity(data) == 0.0:
+        splits = []
+        for _ in range(n_iter):
+            mask = create_sparse_mask(data, n_mask_items, random_state=random_state)
+            splits.append((data[mask], data[~mask]))
+        return splits
+    return list(split_train_test(data, n_folds, random_state=random_state))
+
+
+def _fit_and_score(algorithm, train, test, fit_kwargs, metric, by_user, seed):
+    """Fit a model to train and score its predictions against the held-out values in test. A fit that diverged scores NaN."""
+
+    model = algorithm(data=train, random_state=seed, verbose=False)
+    model.fit(**fit_kwargs)
+    # Scoring skips missing predictions, so a diverged fit could otherwise be scored on whichever predictions happen to be finite
+    if getattr(model, "error_is_nan", False):
+        return np.nan
+    score = model.score(metric=metric, dataset="full", actual=test, by_user=by_user)
+    return float(np.nanmean(score)) if by_user else float(score)
+
+
+def _best_combination(mean_scores, metric):
+    """Index of the best mean score, treating combinations that failed to fit (NaN) as the worst"""
+
+    if np.isnan(mean_scores).all():
+        raise ValueError(
+            "Every hyper-parameter combination failed to fit on at least one split"
+        )
+    if metric == "correlation":
+        return int(np.nanargmax(mean_scores))
+    return int(np.nanargmin(mean_scores))
+
+
+def _search_grid(
+    algorithm, splits, combinations, fit_kwargs, metric, by_user, seeds, run
+):
+    """Score every hyper-parameter combination on every split. Returns a combinations x splits array of scores."""
+
+    tasks = [(c, s) for c in range(len(combinations)) for s in range(len(splits))]
+    scores = run(
+        lambda task: _fit_and_score(
+            algorithm,
+            splits[task[1]][0],
+            splits[task[1]][1],
+            {**fit_kwargs, **combinations[task[0]]},
+            metric,
+            by_user,
+            # Every combination sees the same seed on a given split, so they are compared on equal footing
+            seeds[task[1]],
+        ),
+        tasks,
+    )
+    return np.array(list(scores)).reshape(len(combinations), len(splits))
+
+
+def tune_hyperparameters(
+    algorithm,
+    data: pd.DataFrame,
+    param_grid: dict,
+    metric: str = "rmse",
+    by_user: bool = False,
+    n_iter: int = 5,
+    n_folds: int = 5,
+    n_mask_items: int | np.floating = 0.2,
+    fit_kwargs: dict | None = None,
+    nested: bool = False,
+    n_inner_folds: int = 5,
+    random_state=None,
+    parallelize: bool = False,
+    verbose: bool = False,
+) -> dict:
+    """
+    Choose `.fit()` arguments for a model (e.g. regularization strengths) by how well each candidate predicts held-out ratings. Every combination of the values in `param_grid` is fit and scored on the same train/test splits, and the combination with the best average score is returned.
+
+    Splits are made the same way as in `estimate_performance`. If input data is dense (contains no missing values) it is randomly masked `n_iter` times according to `n_mask_items`, and models are scored on the masked-out values. If input data is already sparse, its observed values are split into `n_folds` folds, and models are scored on the held-out fold.
+
+    **Note**: the score of the winning combination in `results` is an optimistic estimate of how well it will do on new data, because the same held-out values were used to pick it. The more combinations are compared and the fewer held-out ratings there are, the larger this optimism is. Use `nested=True` to also get an estimate that does not have this problem: each split's training data is itself split into `n_inner_folds` folds to choose a combination without looking at that split's test data, and only then is the chosen combination scored on the test data. This costs roughly `n_inner_folds` times as many fits. It also means combinations are chosen on *less* data than they will finally be fit to (a fraction `1 - 1 / n_inner_folds` of each training split), which on very sparse data can favor more regularization than the full data need; using more inner folds reduces this.
+
+    Args:
+        algorithm (neighbors.model): an uninitialized model, e.g. `NNMF_sgd`
+        data (pd.DataFrame): a users x item dataframe
+        param_grid (dict): maps names of `.fit()` arguments to lists of values to try, e.g. `{"user_fact_reg": [0, 0.01, 0.1], "item_fact_reg": [0, 0.01, 0.1]}`. Every combination is tried, so the number of fits is the product of the list lengths times the number of splits
+        metric (str, optional): what to choose by, one of 'rmse', 'mse', 'mae' or 'correlation'. Defaults to 'rmse'.
+        by_user (bool, optional): score each user separately and average over users, rather than scoring all held-out ratings together. Defaults to False.
+        n_iter (int, optional): number of random maskings for dense data. Defaults to 5.
+        n_folds (int, optional): number of folds for sparse data. Defaults to 5.
+        n_mask_items (int/float, optional): how much to randomly sparsify dense data each iteration. Defaults to masking out 20% of observed values. **Ignored if input data is already sparse.**
+        fit_kwargs (dict, optional): `.fit()` arguments to hold fixed for every combination. Defaults to {}.
+        nested (bool, optional): also estimate out-of-sample performance of the whole procedure with nested cross-validation. Defaults to False.
+        n_inner_folds (int, optional): number of folds each training split is divided into when `nested=True`. Defaults to 5.
+        random_state (None, int, RandomState): a seed or random state used for all internal random operations (e.g. random masking, cv splitting, etc). Passing None will generate a new random seed; Default None.
+        parallelize (bool, optional): Use multiple *threads* to run fits in parallel. Default False.
+        verbose (bool, optional): print information messages on execution; Default False.
+
+    Returns:
+        dict: with keys
+            'best_params': the combination with the best average score, as a dictionary that can be passed to `.fit()`
+            'results': one row per combination with its 'mean' and 'std' score over splits and the number of splits on which it 'failed' to fit (e.g. diverged), best first. Combinations that failed on any split have a NaN mean and are never chosen
+            'nested_scores': None unless `nested=True`, in which case one row per split with the combination chosen using only that split's training data and its 'score' on that split's test data. The mean of 'score' is the estimate of out-of-sample performance to report
+    """
+
+    if metric not in ["rmse", "mse", "mae", "correlation"]:
+        raise ValueError("metric must be one of 'rmse', 'mse', 'mae', or 'correlation'")
+    if not isinstance(param_grid, dict) or len(param_grid) == 0:
+        raise ValueError(
+            "param_grid must be a dictionary of .fit() argument names to lists of values"
+        )
+    param_grid = {
+        name: [values]
+        if isinstance(values, (str, numbers.Number)) or values is None
+        else list(values)
+        for name, values in param_grid.items()
+    }
+    if any(len(values) == 0 for values in param_grid.values()):
+        raise ValueError("every argument in param_grid needs at least one value")
+    fit_kwargs = {} if fit_kwargs is None else fit_kwargs
+    overlap = set(param_grid) & set(fit_kwargs)
+    if overlap:
+        raise ValueError(
+            f"{sorted(overlap)} appear in both param_grid and fit_kwargs. List an argument in only one of them"
+        )
+
+    random_state = check_random_state(random_state)
+    names = list(param_grid)
+    combinations = [
+        dict(zip(names, values, strict=True))
+        for values in product(*param_grid.values())
+    ]
+    splits = _train_test_splits(data, n_iter, n_folds, n_mask_items, random_state)
+    seeds = random_state.randint(np.iinfo(np.int32).max, size=len(splits))
+    if verbose:
+        print(
+            f"Comparing {len(combinations)} combinations on {len(splits)} splits ({len(combinations) * len(splits)} fits)"
+        )
+
+    def summarize(scores):
+        # A plain mean is NaN for any combination that failed on at least one split, which is what keeps it from being chosen
+        return scores.mean(axis=1), np.isnan(scores).sum(axis=1)
+
+    with ThreadPoolExecutor(min(32, os.cpu_count() + 4) if parallelize else 1) as pool:
+        run = pool.map if parallelize else map
+        scores = _search_grid(
+            algorithm, splits, combinations, fit_kwargs, metric, by_user, seeds, run
+        )
+        mean, failed = summarize(scores)
+        best = _best_combination(mean, metric)
+
+        nested_scores = None
+        if nested:
+            if verbose:
+                print(
+                    f"Nested cross-validation: repeating the comparison within each of {len(splits)} training splits using {n_inner_folds} folds"
+                )
+            rows = []
+            for (train, test), seed in zip(splits, seeds, strict=True):
+                inner_state = check_random_state(int(seed))
+                inner_splits = list(
+                    split_train_test(train, n_inner_folds, random_state=inner_state)
+                )
+                inner_seeds = inner_state.randint(
+                    np.iinfo(np.int32).max, size=len(inner_splits)
+                )
+                inner_mean, _ = summarize(
+                    _search_grid(
+                        algorithm,
+                        inner_splits,
+                        combinations,
+                        fit_kwargs,
+                        metric,
+                        by_user,
+                        inner_seeds,
+                        run,
+                    )
+                )
+                chosen = combinations[_best_combination(inner_mean, metric)]
+                # The test data only enter here, after the combination has been chosen
+                score = _fit_and_score(
+                    algorithm,
+                    train,
+                    test,
+                    {**fit_kwargs, **chosen},
+                    metric,
+                    by_user,
+                    seed,
+                )
+                rows.append({**chosen, "score": score})
+            nested_scores = pd.DataFrame(rows)
+            nested_scores.index.name = "split"
+
+    results = pd.DataFrame(combinations)
+    results["mean"], results["std"], results["failed"] = (
+        mean,
+        scores.std(axis=1),
+        failed,
+    )
+    results = results.sort_values(
+        by="mean", ascending=metric != "correlation", na_position="last", kind="stable"
+    ).reset_index(drop=True)
+
+    return {
+        "best_params": combinations[best],
+        "results": results,
+        "nested_scores": nested_scores,
+    }

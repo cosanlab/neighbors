@@ -23,6 +23,7 @@ nav:
       - 2) Working with Sparse Data: examples/sparse-data
       - 3) Working with Time-Series: examples/timeseries-data
   - Model Guides:
+      - Non-negative Matrix Factorization by SGD (NNMF_sgd): models/nnmf_sgd.md
       - Bayesian Matrix Factorization (BPMF): models/bpmf.md
       - Bayesian Tensor Factorization (BPTF): models/bptf.md
   - Contributing to Development: development.md

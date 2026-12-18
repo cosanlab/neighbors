@@ -8,6 +8,7 @@ import pytest
 
 from neighbors import (
     Mean,
+    NNMF_sgd,
     create_sparse_mask,
     create_user_item_matrix,
     estimate_performance,
@@ -16,6 +17,7 @@ from neighbors import (
     invert_user_item_matrix,
     nanpdist,
     split_train_test,
+    tune_hyperparameters,
     unflatten_dataframe,
 )
 
@@ -238,3 +240,99 @@ def test_split_train_test(simulate_wide_data):
             )
         )
     )
+
+
+def test_tune_hyperparameters(simulate_wide_data):
+    """Grid search over .fit() arguments on dense (random masking) and sparse (cross-validation) data"""
+    grid = {"user_fact_reg": [0, 0.1], "learning_rate": [0.001, 100]}
+    fit_kwargs = {"n_factors": 5, "n_iterations": 30}
+
+    # DENSE DATA
+    out = tune_hyperparameters(
+        NNMF_sgd,
+        simulate_wide_data,
+        grid,
+        fit_kwargs=fit_kwargs,
+        n_iter=3,
+        random_state=0,
+        verbose=True,
+    )
+    results = out["results"]
+    assert out["nested_scores"] is None
+    assert list(results.columns) == [*grid, "mean", "std", "failed"]
+    assert results.shape[0] == 4
+    # A learning rate of 100 diverges, so those combinations are flagged, ranked last, and never chosen
+    assert out["best_params"]["learning_rate"] == 0.001
+    assert set(out["best_params"]) == set(grid)
+    assert (results.query("learning_rate == 100").failed == 3).all()
+    assert results.query("learning_rate == 100")["mean"].isnull().all()
+    assert results["mean"].iloc[:2].notnull().all()
+    assert results["mean"].iloc[0] <= results["mean"].iloc[1]
+    assert results.iloc[0][list(grid)].to_dict() == out["best_params"]
+
+    # Same seed, same answer, with or without threads
+    again = tune_hyperparameters(
+        NNMF_sgd,
+        simulate_wide_data,
+        grid,
+        fit_kwargs=fit_kwargs,
+        n_iter=3,
+        random_state=0,
+        parallelize=True,
+    )
+    assert again["results"].equals(results)
+
+    # Correlation is maximized rather than minimized
+    corr = tune_hyperparameters(
+        NNMF_sgd,
+        simulate_wide_data,
+        {"user_fact_reg": [0, 0.1]},
+        metric="correlation",
+        by_user=True,
+        fit_kwargs=fit_kwargs,
+        n_iter=2,
+        random_state=0,
+    )
+    assert corr["results"]["mean"].iloc[0] >= corr["results"]["mean"].iloc[1]
+
+    # SPARSE DATA with nested cross-validation
+    masked_data = simulate_wide_data[create_sparse_mask(simulate_wide_data)]
+    out = tune_hyperparameters(
+        NNMF_sgd,
+        masked_data,
+        grid,
+        fit_kwargs=fit_kwargs,
+        n_folds=3,
+        nested=True,
+        n_inner_folds=2,
+        random_state=0,
+    )
+    nested = out["nested_scores"]
+    assert nested.shape == (3, len(grid) + 1)
+    assert list(nested.columns) == [*grid, "score"]
+    assert (nested.learning_rate == 0.001).all()
+    assert nested.score.notnull().all()
+
+    # Works for models without an error_is_nan attribute, and with a single value instead of a list
+    out = tune_hyperparameters(Mean, simulate_wide_data, {"axis": 0}, n_iter=2)
+    assert out["best_params"] == {"axis": 0}
+
+    # Validation
+    with pytest.raises(ValueError, match="metric"):
+        tune_hyperparameters(NNMF_sgd, simulate_wide_data, grid, metric="r2")
+    with pytest.raises(ValueError, match="param_grid"):
+        tune_hyperparameters(NNMF_sgd, simulate_wide_data, {})
+    with pytest.raises(ValueError, match="at least one value"):
+        tune_hyperparameters(NNMF_sgd, simulate_wide_data, {"user_fact_reg": []})
+    with pytest.raises(ValueError, match="both param_grid and fit_kwargs"):
+        tune_hyperparameters(
+            NNMF_sgd, simulate_wide_data, grid, fit_kwargs={"learning_rate": 0.1}
+        )
+    with pytest.raises(ValueError, match="failed to fit"):
+        tune_hyperparameters(
+            NNMF_sgd,
+            simulate_wide_data,
+            {"learning_rate": [100]},
+            fit_kwargs=fit_kwargs,
+            n_iter=2,
+        )
