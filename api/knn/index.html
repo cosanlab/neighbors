@@ -448,6 +448,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../models/nnmf_sgd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-negative Matrix Factorization by SGD (NNMF_sgd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../models/bpmf/" class="md-nav__link">
         
   
@@ -1116,6 +1144,7 @@
 
         <span class="c1"># Call parent fit which acts as a guard for non-masked data</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_warn_unused_fit_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
 
         <span class="c1"># If fit is being called more than once in a row with different k, but no other arguments are changing, reuse the last computed similarity matrix to save time. Otherwise re-calculate it</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">skip_refit</span><span class="p">:</span>
@@ -1448,6 +1477,7 @@
 
     <span class="c1"># Call parent fit which acts as a guard for non-masked data</span>
     <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_warn_unused_fit_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="c1"># If fit is being called more than once in a row with different k, but no other arguments are changing, reuse the last computed similarity matrix to save time. Otherwise re-calculate it</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">skip_refit</span><span class="p">:</span>

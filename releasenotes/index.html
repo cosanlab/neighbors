@@ -448,6 +448,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../models/nnmf_sgd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-negative Matrix Factorization by SGD (NNMF_sgd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../models/bpmf/" class="md-nav__link">
         
   
@@ -596,6 +624,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#040" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4.0
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#030" class="md-nav__link">
@@ -1025,6 +1064,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#040" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0.4.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#030" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1133,6 +1183,31 @@
 
 
 <h1 id="release-notes">Release Notes</h1>
+<h2 id="040">0.4.0</h2>
+<ul>
+<li><code>NNMF_sgd.fit()</code> accepts a new <code>use_bias</code> argument. With <code>use_bias=False</code> the mean rating and the per-user and per-item offsets are left out, so predictions are just the product of the non-negative factors: a plain non-negative matrix factorization trained with SGD (<a href="https://github.com/cosanlab/neighbors/issues/52">#52</a>). The default <code>use_bias=True</code> keeps the bias terms</li>
+<li><code>NNMF_sgd.fit()</code> accepts a new <code>temporal_reg</code> argument for time-series data. It penalizes changes in the item factors (and item biases) between neighbouring time-points, as an alternative to <code>dilate_by_nsamples</code> that does not create extra training data and that also fills in time-points no user rated. The amount of smoothing is set by the value passed and is not learned; <code>BPMF(temporal_order=...)</code> remains the option that learns it. <code>temporal_order=2</code> penalizes changes in the rate of change instead, which keeps steady trends</li>
+<li><code>NNMF_sgd.fit()</code> accepts a new <code>validation_fraction</code> argument for early stopping. That share of the observed ratings is set aside to find how many iterations to train for before the model starts fitting noise, and the model is then refit on all of the observed ratings for that many iterations. The result is in <code>.best_iteration</code> and <code>.validation_history</code>. On the Jolly et al. (2022) picture ratings this lowered held-out error by 13% at the default settings. It is off by default</li>
+<li><code>NNMF_sgd</code> and <code>NNMF_mult</code> give users and items that have no observed ratings the average of the other users' (or items') factors. Before, <code>NNMF_sgd</code> left them with their random starting values and <code>NNMF_mult</code> set them to zero, which predicted the lowest observed rating</li>
+<li><code>.fit()</code> on every model warns about arguments it does not have, such as a misspelled name, instead of ignoring them silently</li>
+<li><code>split_train_test</code> builds its folds with array operations instead of a Python loop over every cell. Folds are identical for a given <code>random_state</code>. On MovieLens 100k five folds take 0.04 seconds instead of 175, which speeds up <code>estimate_performance</code> and <code>tune_hyperparameters</code> on sparse data by the same amount</li>
+<li>New <code>tune_hyperparameters</code> utility chooses <code>.fit()</code> arguments such as regularization strengths, <code>temporal_reg</code>, or <code>dilate_by_nsamples</code> by held-out error over a grid of candidate values. It splits data the same way as <code>estimate_performance</code>, and <code>nested=True</code> adds nested cross-validation for an estimate of out-of-sample performance that is not biased by the selection</li>
+<li><code>NNMF_sgd</code> trains roughly 4-8x faster. The training loop was rewritten to avoid allocating temporary arrays for every rating and to keep each item's factors contiguous in memory</li>
+<li>Fixes to how <code>NNMF_sgd</code> is trained. <strong>Note:</strong> <code>NNMF_sgd</code> results will differ from previous versions<ul>
+<li>The item factor update used the user factor that had just been updated, rather than its value before the update as in Funk SVD and <a href="https://surpriselib.com/">Surprise</a>. This made training diverge at learning rates only slightly above the default on some datasets</li>
+<li>Non-negativity was only enforced once per pass over the training data, so factors could be negative while training. It is now enforced after every update</li>
+<li>The global bias was the mean of the item means, which gives a rating more weight the fewer ratings its item has. It is now the mean of the observed ratings</li>
+<li>A mask whose rows or columns were ordered differently to the data's was aligned by label when masking the data but by position when training, so training read missing values and stopped with <code>.error_is_nan = True</code>. Training cells are now always taken from the masked data</li>
+<li>A diverged fit was not always flagged. Factors that overflowed during the last updates of a fit, or errors that became infinite rather than NaN, left <code>.error_is_nan</code> as <code>False</code>. Both are now caught. After a diverged fit <code>.error_history</code> only holds the iterations that completed, instead of being padded with zeros</li>
+<li><code>n_iterations</code> below 1 and <code>n_factors</code> below 1 now raise an error instead of returning an untrained model marked as fit</li>
+<li>The error that the convergence check is based on was accumulated while the factors were still changing during a pass, so it did not describe any one state of the model. It is now computed from the model as it stands after each pass, and training stops once it has changed by less than <code>tol</code> on <code>patience</code> (default 5) passes in a row instead of the first time</li>
+</ul>
+</li>
+<li><code>n_factors</code> larger than the smaller of the number of users and items is now rejected by every factorization model. The check was meant to do this but only rejected values larger than both</li>
+<li>Fixes to <code>NNMF_mult</code> input handling: <code>float32</code> and integer data no longer fail to compile, data with no observed ratings and <code>n_iterations</code> below 1 raise a <code>ValueError</code>, and negative ratings or <code>eps &lt;= 0</code> are rejected because they can make the factors negative or NaN</li>
+<li>Fix held-out ratings influencing when <code>NNMF_sgd</code> and <code>NNMF_mult</code> stop training. The training error that the convergence check is based on was normalized by the range of <em>all</em> the data, including ratings held out by the mask. It is now normalized by the range of the observed ratings, so <code>.error_history</code> values and the number of iterations run can change slightly</li>
+<li>Correct the <code>NNMF_sgd</code> documentation: the defaults are <code>n_iterations=1000</code> and <code>tol=1e-6</code>, and <code>random_state</code> controls the order ratings are visited in during training as well as the initialization</li>
+</ul>
 <h2 id="030">0.3.0</h2>
 <ul>
 <li>New <code>BPMF</code> model: Bayesian probabilistic matrix factorization (<a href="https://www.cs.toronto.edu/~amnih/papers/bpmf.pdf">Salakhutdinov &amp; Mnih, 2008</a>) trained via Gibbs sampling. It has no regularization hyper-parameters and provides per-prediction uncertainty through <code>.posterior_std</code>, <code>.predictive_std</code>, and <code>.prediction_interval()</code></li>

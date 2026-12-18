@@ -14,7 +14,7 @@
       
       
       
-        <link rel="next" href="models/bpmf/">
+        <link rel="next" href="models/nnmf_sgd/">
       
       
         
@@ -535,6 +535,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="models/nnmf_sgd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-negative Matrix Factorization by SGD (NNMF_sgd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1066,10 +1094,14 @@
 <li>Github (bleeding edge): <code>pip install git+https://github.com/cosanlab/neighbors.git</code></li>
 </ol>
 <h2 id="getting-started">Getting started</h2>
-<p>The best way to learn how to use the package is by checking out the 3 usage tutorials on working with <a href="https://cosanlab.github.io/neighbors/examples/dense-data">dense</a>, <a href="https://cosanlab.github.io/neighbors/examples/sparse-data">sparse</a>, and <a href="https://cosanlab.github.io/neighbors/examples/timeseries-data">time-series</a>. For more detailed usage on specific function arguments and model parameters check out the API reference on the left. </p>
+<p>The best way to learn how to use the package is by checking out the 3 usage tutorials on working with <a href="https://cosanlab.github.io/neighbors/examples/dense-data">dense</a>, <a href="https://cosanlab.github.io/neighbors/examples/sparse-data">sparse</a>, and <a href="https://cosanlab.github.io/neighbors/examples/timeseries-data">time-series</a>. For more detailed usage on specific function arguments and model parameters check out the API reference on the left. The <a href="models/nnmf_sgd/">model guides</a> describe how <code>NNMF_sgd</code>, <code>BPMF</code> and <code>BPTF</code> work and how to choose their settings. </p>
 <h3 id="quick-demo-usage">Quick Demo Usage</h3>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbors.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">NNMF_sgd</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neighbors.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_user_item_matrix</span><span class="p">,</span> <span class="n">estimate_performance</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbors.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">create_user_item_matrix</span><span class="p">,</span>
+    <span class="n">estimate_performance</span><span class="p">,</span>
+    <span class="n">tune_hyperparameters</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="c1"># Assuming data is 3 column pandas df with 'User', 'Item', 'Rating'</span>
 <span class="c1"># convert it to a (possibly sparse) user x item matrix</span>
@@ -1085,6 +1117,9 @@
 <span class="c1"># to leverage auto-correlation and improve performance</span>
 <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
 
+<span class="c1"># Or with a penalty on how quickly predictions change over time</span>
+<span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">temporal_reg</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
+
 <span class="c1"># Visualize results</span>
 <span class="n">model</span><span class="o">.</span><span class="n">plot_predictions</span><span class="p">()</span>
 
@@ -1092,6 +1127,10 @@
 <span class="c1"># Repeated refitting with random masking (dense data)</span>
 <span class="c1"># Or cross-validation (sparse data)</span>
 <span class="n">group_results</span><span class="p">,</span> <span class="n">user_results</span> <span class="o">=</span> <span class="n">estimate_performance</span><span class="p">(</span><span class="n">NNMF_sgd</span><span class="p">,</span> <span class="n">mat</span><span class="p">)</span>
+
+<span class="c1"># Choose .fit() arguments, e.g. regularization, by held-out error</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">tune_hyperparameters</span><span class="p">(</span><span class="n">NNMF_sgd</span><span class="p">,</span> <span class="n">mat</span><span class="p">,</span> <span class="p">{</span><span class="s2">"user_fact_reg"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">]})</span>
+<span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">out</span><span class="p">[</span><span class="s2">"best_params"</span><span class="p">])</span>
 </code></pre></div>
 <h2 id="algorithms">Algorithms</h2>
 <p>Currently supported algorithms include:  </p>
@@ -1099,7 +1138,7 @@
 <li><code>Mean</code> - a baseline model</li>
 <li><code>KNN</code> - k-nearest neighbors</li>
 <li><code>NNMF_mult</code> - non-negative matrix factorization trained via multiplicative updating</li>
-<li><code>NNMF_sgd</code> - non-negative matrix factorization trained via stochastic gradient descent</li>
+<li><code>NNMF_sgd</code> - non-negative matrix factorization trained via stochastic gradient descent, with optional regularization, bias terms, and a temporal penalty for time-series data (<a href="models/nnmf_sgd/">guide</a>)</li>
 <li><code>BPMF</code> - Bayesian probabilistic matrix factorization trained via Gibbs sampling, which needs no regularization tuning and returns an uncertainty estimate for every prediction</li>
 <li><code>BPTF</code> - Bayesian probabilistic tensor factorization for users x items x contexts data, e.g. the same users rating the same items on several scales</li>
 </ul>

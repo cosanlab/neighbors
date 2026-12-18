@@ -444,6 +444,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../models/nnmf_sgd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-negative Matrix Factorization by SGD (NNMF_sgd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../models/bpmf/" class="md-nav__link">
         
   
@@ -2037,6 +2065,22 @@ model.is_mask_dilated</div>
 <li>Dilation can often be most helpful in extremely sparse cases (e.g. &lt; 50% of ratings are observed) when undilated model estimates are poor. However, over-dilating can actually make model estimates <em>worse</em> in some cases.</li>
 <li>It's therefore important to consider what the plausible rate-of-change of a user's responses are are given the sampling rate. For example, dilating emotion ratings collected at 1hz (once every second) by 60 samples (1 minute) maybe too slow and smooth over important temporal dynamics.</li>
 </ul>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h1 id="alternatives-to-dilation">Alternatives to Dilation<a class="anchor-link" href="#alternatives-to-dilation">¶</a></h1><p>Dilation changes the <em>training data</em>. Two models can instead build the similarity between neighbouring time-points into the <em>model</em>, which leaves the observed ratings untouched:</p>
+<ul>
+<li><code>NNMF_sgd</code> accepts <code>model.fit(temporal_reg=1000)</code>, a penalty on how much its predictions change from one time-point to the next. Like the width of the dilation kernel, its strength has to be chosen. See the <a href="../../models/nnmf_sgd/#time-series-data-a-temporal-penalty">NNMF_sgd guide</a>.</li>
+<li><code>BPMF</code> accepts <code>model.fit(temporal_order=1)</code>, which learns the amount of smoothing from the data and returns an uncertainty estimate for every prediction, at the cost of a slower fit. See the <a href="../../models/bpmf/#time-series-data-a-temporal-prior">BPMF guide</a>.</li>
+</ul>
+<p>To choose between a few dilation widths or penalty strengths by held-out error, pass them to <code>tune_hyperparameters</code>, e.g. <code>tune_hyperparameters(NNMF_sgd, masked_data, {"dilate_by_nsamples": [5, 20, 60]})</code>.</p>
 </div>
 </div>
 </div>

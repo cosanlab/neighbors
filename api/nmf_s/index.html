@@ -448,6 +448,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../models/nnmf_sgd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-negative Matrix Factorization by SGD (NNMF_sgd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../models/bpmf/" class="md-nav__link">
         
   
@@ -1036,8 +1064,12 @@
 
       <p>The non-negative matrix factorization algorithm tries to decompose a users x items matrix into two additional matrices: users x factors and factors x items.</p>
 <p>Training is performed via stochastic-gradient-descent and continues until convergence or the maximum number of iterations has been reached. Unlike <code>NNMF_mult</code> errors during training are used to update latent factors <em>separately</em> for each user/item combination. Additionally this implementation is more flexible as it supports hyperparameters for various kinds of regularization at the cost of increased computation time.</p>
-<p>The number of factors, convergence, and maximum iterations can be controlled with the <code>n_factors</code>, <code>tol</code>, and <code>max_iterations</code> arguments to the <code>.fit</code> method. By default the number of factors = the number items.</p>
-<p><code>random_state</code> does not control the sgd fit, only the initialization of the factor matrices</p>
+<p>The number of factors, convergence, and maximum iterations can be controlled with the <code>n_factors</code>, <code>tol</code>, and <code>n_iterations</code> arguments to the <code>.fit</code> method. By default the number of factors = the smaller of the number of users and items.</p>
+<p>Predictions are the product of the non-negative user and item factors <em>plus</em> three bias terms: the mean rating, an offset for each user, and an offset for each item. The bias terms are not constrained to be non-negative. Use <code>.fit(use_bias=False)</code> to drop them and fit a plain non-negative factorization, in which predictions come from the factors alone.</p>
+<p>For time-series data, where the items are consecutive time-points, there are two ways to make use of the similarity between neighbouring time-points. <code>.fit(dilate_by_nsamples=...)</code> copies each observed rating onto its neighbouring time-points before training. <code>.fit(temporal_reg=...)</code> instead leaves the training data alone and penalizes the model for predictions that change quickly from one time-point to the next.</p>
+<p><code>random_state</code> controls both the initialization of the factor matrices and the order in which ratings are visited during training, so fits are reproducible given the same <code>random_state</code></p>
+<p>Training for too long fits noise in the observed ratings, especially with many factors and no regularization. <code>.fit(validation_fraction=...)</code> guards against this by setting aside some of the observed ratings and using them to decide how long to train.</p>
+<p>Users and items with no observed ratings cannot be learned about. They are given the average of the other users' (or items') factors, so their predictions are those of an average user (or item).</p>
 <p><strong>Important Note</strong>: model fitting can be highly sensitive to the regularization hyper-parameters passed to <code>.fit</code>. These hyper-parameters control the amount of regularization used when learning user and item factors and biases. By default <em>no regularization</em> is performed. For some combinations of hyper-parameters (e.g. large <code>user_fact_reg</code> and small <code>item_fact_reg</code>) latent vectors can blow up to infinity producing <code>NaNs</code> in model estimates. Model fitting will not fail in these cases so <strong>caution</strong> should be taken when making use of hyper-parameters.</p>
 
         <details class="quote">
@@ -1048,9 +1080,17 @@
 
 <span class="sd">    Training is performed via stochastic-gradient-descent and continues until convergence or the maximum number of iterations has been reached. Unlike `NNMF_mult` errors during training are used to update latent factors *separately* for each user/item combination. Additionally this implementation is more flexible as it supports hyperparameters for various kinds of regularization at the cost of increased computation time.</span>
 
-<span class="sd">    The number of factors, convergence, and maximum iterations can be controlled with the `n_factors`, `tol`, and `max_iterations` arguments to the `.fit` method. By default the number of factors = the number items.</span>
+<span class="sd">    The number of factors, convergence, and maximum iterations can be controlled with the `n_factors`, `tol`, and `n_iterations` arguments to the `.fit` method. By default the number of factors = the smaller of the number of users and items.</span>
 
-<span class="sd">    `random_state` does not control the sgd fit, only the initialization of the factor matrices</span>
+<span class="sd">    Predictions are the product of the non-negative user and item factors *plus* three bias terms: the mean rating, an offset for each user, and an offset for each item. The bias terms are not constrained to be non-negative. Use `.fit(use_bias=False)` to drop them and fit a plain non-negative factorization, in which predictions come from the factors alone.</span>
+
+<span class="sd">    For time-series data, where the items are consecutive time-points, there are two ways to make use of the similarity between neighbouring time-points. `.fit(dilate_by_nsamples=...)` copies each observed rating onto its neighbouring time-points before training. `.fit(temporal_reg=...)` instead leaves the training data alone and penalizes the model for predictions that change quickly from one time-point to the next.</span>
+
+<span class="sd">    `random_state` controls both the initialization of the factor matrices and the order in which ratings are visited during training, so fits are reproducible given the same `random_state`</span>
+
+<span class="sd">    Training for too long fits noise in the observed ratings, especially with many factors and no regularization. `.fit(validation_fraction=...)` guards against this by setting aside some of the observed ratings and using them to decide how long to train.</span>
+
+<span class="sd">    Users and items with no observed ratings cannot be learned about. They are given the average of the other users' (or items') factors, so their predictions are those of an average user (or item).</span>
 
 <span class="sd">    **Important Note**: model fitting can be highly sensitive to the regularization hyper-parameters passed to `.fit`. These hyper-parameters control the amount of regularization used when learning user and item factors and biases. By default *no regularization* is performed. For some combinations of hyper-parameters (e.g. large `user_fact_reg` and small `item_fact_reg`) latent vectors can blow up to infinity producing `NaNs` in model estimates. Model fitting will not fail in these cases so **caution** should be taken when making use of hyper-parameters.</span>
 
@@ -1077,6 +1117,9 @@
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__repr__</span><span class="p">()[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">, n_factors=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_factors</span><span class="si">}</span><span class="s2">)"</span>
 
+    <span class="c1"># With early stopping, how far above its lowest value validation error has to be before it counts as worse</span>
+    <span class="n">_validation_tol</span> <span class="o">=</span> <span class="mf">0.02</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -1091,6 +1134,11 @@
         <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">use_bias</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">temporal_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+        <span class="n">temporal_order</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">validation_fraction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">patience</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -1100,27 +1148,40 @@
 <span class="sd">            n_factors (int, optional): number of factors to learn. Defaults to None which includes all factors.</span>
 <span class="sd">            item_fact_reg (float, optional): item factor regularization to apply. Defaults to 0.0.</span>
 <span class="sd">            user_fact_reg (float, optional): user factor regularization to apply. Defaults to 0.0.</span>
-<span class="sd">            item_bias_reg (float, optional): item factor bias term to apply. Defaults to 0.0.</span>
-<span class="sd">            user_bias_reg (float, optional): user factor bias term to apply. Defaults to 0.0.</span>
+<span class="sd">            item_bias_reg (float, optional): item bias regularization to apply. Ignored when `use_bias=False`. Defaults to 0.0.</span>
+<span class="sd">            user_bias_reg (float, optional): user bias regularization to apply. Ignored when `use_bias=False`. Defaults to 0.0.</span>
 <span class="sd">            learning_rate (float, optional): how quickly to integrate errors during training. Defaults to 0.001.</span>
-<span class="sd">            n_iterations (int, optional): total number of training iterations if convergence is not achieved. Defaults to 5000.</span>
-<span class="sd">            tol (float, optional): Convergence criteria. Model is considered converged if the change in error during training &lt; tol. Defaults to 0.001.</span>
+<span class="sd">            n_iterations (int, optional): total number of training iterations if convergence is not achieved. Defaults to 1000.</span>
+<span class="sd">            tol (float, optional): Convergence criteria. Model is considered converged once the training error has changed by less than tol from one iteration to the next on `patience` iterations in a row. Defaults to 1e-6.</span>
 <span class="sd">            verbose (bool, optional): print information about training. Defaults to False.</span>
 <span class="sd">            dilate_by_nsamples (int, optional): How many items to dilate by prior to training. Defaults to None.</span>
 <span class="sd">            clip_predictions (bool, optional): clip predictions to the rating range, since the unconstrained bias terms can otherwise push predictions outside it (e.g. negative values despite all-positive ratings). This is the same approach the [Surprise](https://surpriselib.com/) package takes when making predictions. Defaults to True.</span>
 <span class="sd">            clip_range (tuple, optional): explicit (min, max) bounds to clip to, e.g. the full rating scale. Defaults to None which uses the min and max of the observed (training) ratings.</span>
+<span class="sd">            use_bias (bool, optional): include the mean rating and per-user and per-item offsets in the model. With False, `.global_bias`, `.user_bias` and `.item_bias` are all zero and predictions are just the product of the non-negative factors `user_vecs @ item_vecs`, i.e. a plain non-negative matrix factorization like `NNMF_mult` but trained with SGD and with the option of regularization. The factors then have to account for the overall level of the ratings themselves. Defaults to True.</span>
+<span class="sd">            temporal_reg (float, optional): for time-series data whose items are equally spaced time-points. Penalizes changes in the item factors (and item biases) from one time-point to the next, so neighbouring time-points get similar predictions; larger values give smoother predictions. This is an alternative to `dilate_by_nsamples` that does not create extra training data, and it also fills in time-points that no user rated by interpolating between their neighbours. Unlike `BPMF(temporal_order=...)`, which learns how much to smooth, the amount here is fixed by this value and has to be chosen, e.g. by comparing held-out error across a few values spanning several orders of magnitude. Useful values depend on the rating scale, the learning rate and how sparse the ratings are: with the default learning rate and ratings on a 0-100 scale, values from around 1000 (half of time-points rated) to several hundred thousand (a few percent rated) have worked best. Defaults to 0.0 which treats items as exchangeable.</span>
+<span class="sd">            temporal_order (int, optional): what `temporal_reg` penalizes. 1 penalizes changes between neighbouring time-points, which pulls trajectories toward being flat. 2 penalizes changes in the *rate* of change, which pulls them toward straight lines and so leaves steady trends alone. The same `temporal_reg` smooths much less with 2 than with 1, so it needs a larger value. Defaults to 1.</span>
+<span class="sd">            validation_fraction (float, optional): turns on early stopping. This fraction of the observed ratings is set aside, the model is trained on the rest, and the error on the set-aside ratings is tracked after every iteration to find how long to train for before the model starts fitting noise. The model is then trained again on *all* of the observed ratings for that many iterations. The tracked error is saved in `.validation_history` and the number of iterations chosen in `.best_iteration`. Training is only cut short when the set-aside error gets clearly worse (more than 2% above its lowest value for `patience` iterations in a row), so a fit that keeps improving slowly runs for all `n_iterations`. Costs up to twice as long as a plain fit. Defaults to None which trains until the training error converges or `n_iterations` is reached.</span>
+<span class="sd">            patience (int, optional): how many iterations in a row a stopping criterion has to be met before training stops. Applies to `tol` and to early stopping. Defaults to 5.</span>
 <span class="sd">        """</span>
 
         <span class="c1"># Call parent fit which acts as a guard for non-masked data</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
 
+        <span class="bp">self</span><span class="o">.</span><span class="n">_warn_unused_fit_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+
         <span class="c1"># initialize variables</span>
         <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span>
-
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_items</span> <span class="ow">and</span> <span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_users</span><span class="p">)</span>
-        <span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"n_factors must be an integer &lt; number of items and users"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_n_factors</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_iterations</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">n_iterations</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"n_iterations must be an integer of at least 1"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">temporal_reg</span><span class="p">)</span> <span class="ow">or</span> <span class="n">temporal_reg</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"temporal_reg must be a non-negative number"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">temporal_order</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"temporal_order must be 1 or 2"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">patience</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">patience</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"patience must be an integer of at least 1"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">validation_fraction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">validation_fraction</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"validation_fraction must be between 0 and 1"</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">n_factors</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">n_factors</span> <span class="o">=</span> <span class="nb">min</span><span class="p">([</span><span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span><span class="p">])</span>
@@ -1131,74 +1192,161 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">user_fact_reg</span> <span class="o">=</span> <span class="n">user_fact_reg</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">item_bias_reg</span> <span class="o">=</span> <span class="n">item_bias_reg</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">user_bias_reg</span> <span class="o">=</span> <span class="n">user_bias_reg</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_bias</span> <span class="o">=</span> <span class="n">use_bias</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">temporal_reg</span> <span class="o">=</span> <span class="n">temporal_reg</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">temporal_order</span> <span class="o">=</span> <span class="n">temporal_order</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">error_history</span> <span class="o">=</span> <span class="p">[]</span>
 
         <span class="c1"># Perform dilation if requested</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">dilate_mask</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">dilate_by_nsamples</span><span class="p">)</span>
 
-        <span class="c1"># Get indices of training data to compute; np.nonzero returns a tuple of row and column indices that when iterated over simultaneosly yield the [row_index, col_index] of each training observation</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_mask_dilated</span><span class="p">:</span>
-            <span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dilated_mask</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">nonzero</span><span class="p">()</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">nonzero</span><span class="p">()</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">training_cells</span><span class="p">(</span><span class="n">frame</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">"""Row indices, column indices and values of the non-missing cells; np.nonzero returns row and column indices that when iterated over simultaneosly yield the [row_index, col_index] of each training observation, and the values are aligned with them"""</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
+            <span class="k">return</span> <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">values</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">]</span>
 
-        <span class="c1"># Convert tuples cause numba complains</span>
-        <span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">row_indices</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">col_indices</span><span class="p">)</span>
+        <span class="c1"># The training cells are read off masked_data itself (which respects dilation) rather than the mask. masked_data is built by aligning the mask to the data by label, so its non-missing cells are the training set even if the mask's rows or columns are in a different order to the data's</span>
+        <span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span><span class="p">,</span> <span class="n">ratings</span> <span class="o">=</span> <span class="n">training_cells</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ratings</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"There are no observed ratings to fit the model to"</span><span class="p">)</span>
 
-        <span class="c1"># Initialize global, user, and item biases and latent vectors</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">global_bias</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">user_bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_users</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">item_bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_items</span><span class="p">)</span>
-
-        <span class="c1"># Initialize random values oriented these as user x factor, factor x item</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">user_vecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
+        <span class="c1"># Random starting values for the factors, oriented user x factor and item x factor. The kernel works on one contiguous row of factors per user and per item</span>
+        <span class="n">init_user_vecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">n_factors</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_users</span><span class="p">,</span> <span class="n">n_factors</span><span class="p">))</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">item_vecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">n_factors</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">n_items</span><span class="p">))</span>
+        <span class="n">init_item_vecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+                    <span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">n_factors</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">n_items</span><span class="p">)</span>
+                <span class="p">)</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">T</span>
         <span class="p">)</span>
-
-        <span class="n">X</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
 
         <span class="c1"># Generate seed for shuffling within sgd</span>
         <span class="n">seed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
+        <span class="n">data_range</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_training_range</span><span class="p">()</span>
+        <span class="n">no_ratings</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 
-        <span class="c1"># Run SGD</span>
-        <span class="c1"># Silence numba warning until this issue gets fixed: https://github.com/numba/numba/issues/4585</span>
-        <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
-            <span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">category</span><span class="o">=</span><span class="n">NumbaPerformanceWarning</span><span class="p">)</span>
-            <span class="p">(</span>
-                <span class="n">error_history</span><span class="p">,</span>
-                <span class="n">converged</span><span class="p">,</span>
-                <span class="n">error_is_nan</span><span class="p">,</span>
-                <span class="n">n_iter</span><span class="p">,</span>
-                <span class="n">delta</span><span class="p">,</span>
-                <span class="n">norm_rmse</span><span class="p">,</span>
-                <span class="n">user_bias</span><span class="p">,</span>
-                <span class="n">user_vecs</span><span class="p">,</span>
-                <span class="n">item_bias</span><span class="p">,</span>
-                <span class="n">item_vecs</span><span class="p">,</span>
-            <span class="p">)</span> <span class="o">=</span> <span class="n">sgd</span><span class="p">(</span>
-                <span class="n">X</span><span class="p">,</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">n_iterations</span><span class="p">,</span> <span class="n">tol</span><span class="p">,</span> <span class="n">validation</span><span class="o">=</span><span class="n">no_ratings</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">"""Train from the starting values on the given ratings"""</span>
+            <span class="c1"># Global, user, and item biases. Without biases these all stay at zero</span>
+            <span class="c1"># The global bias is the mean of the training ratings, so every rating counts equally however many ratings its item has</span>
+            <span class="n">global_bias</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="k">if</span> <span class="n">use_bias</span> <span class="k">else</span> <span class="mf">0.0</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">sgd</span><span class="p">(</span>
+                <span class="n">values</span><span class="p">,</span>
+                <span class="n">rows</span><span class="p">,</span>
+                <span class="n">cols</span><span class="p">,</span>
                 <span class="n">seed</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">global_bias</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">data_range</span><span class="p">,</span>
-                <span class="n">tol</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">user_bias</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">user_vecs</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">user_bias_reg</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">user_fact_reg</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">item_bias</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">item_vecs</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">item_bias_reg</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">item_fact_reg</span><span class="p">,</span>
+                <span class="n">global_bias</span><span class="p">,</span>
+                <span class="n">data_range</span><span class="p">,</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">tol</span><span class="p">),</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_users</span><span class="p">),</span>
+                <span class="n">init_user_vecs</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">user_bias_reg</span><span class="p">),</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">user_fact_reg</span><span class="p">),</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_items</span><span class="p">),</span>
+                <span class="n">init_item_vecs</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">item_bias_reg</span><span class="p">),</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">item_fact_reg</span><span class="p">),</span>
                 <span class="n">n_iterations</span><span class="p">,</span>
-                <span class="n">row_indices</span><span class="p">,</span>
-                <span class="n">col_indices</span><span class="p">,</span>
-                <span class="n">learning_rate</span><span class="p">,</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">),</span>
+                <span class="n">use_bias</span><span class="p">,</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">temporal_reg</span><span class="p">),</span>
+                <span class="n">temporal_order</span><span class="p">,</span>
+                <span class="n">patience</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_validation_tol</span><span class="p">,</span>
+                <span class="n">validation</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span>
+                <span class="n">validation</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                <span class="n">validation</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
                 <span class="n">verbose</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="c1"># Save outputs to model</span>
+            <span class="k">return</span> <span class="p">(</span><span class="n">global_bias</span><span class="p">,</span> <span class="o">*</span><span class="n">out</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">validation_history</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">best_iteration</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">stopped_early</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">validation_fraction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># Early stopping. Hold out some of the observed ratings, train on the rest while tracking error on the held-out ones, and note the pass at which that error was lowest</span>
+            <span class="c1"># The split is made on the raw observed ratings, before any dilation, so that no copy of a held-out rating is left among the training ratings</span>
+            <span class="n">observed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">]</span>
+            <span class="n">obs_rows</span><span class="p">,</span> <span class="n">obs_cols</span><span class="p">,</span> <span class="n">obs_ratings</span> <span class="o">=</span> <span class="n">training_cells</span><span class="p">(</span><span class="n">observed</span><span class="p">)</span>
+            <span class="n">n_val</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">validation_fraction</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">obs_ratings</span><span class="p">)))</span>
+            <span class="k">if</span> <span class="n">n_val</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">n_val</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">obs_ratings</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"validation_fraction leaves no ratings to validate on or none to train on"</span>
+                <span class="p">)</span>
+            <span class="n">held_out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">obs_ratings</span><span class="p">))[:</span><span class="n">n_val</span><span class="p">]</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="n">observed</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">kept</span><span class="p">[</span><span class="n">obs_rows</span><span class="p">[</span><span class="n">held_out</span><span class="p">],</span> <span class="n">obs_cols</span><span class="p">[</span><span class="n">held_out</span><span class="p">]]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">kept</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">observed</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">observed</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">dilate_by_nsamples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">kept</span> <span class="o">=</span> <span class="n">kept</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
+                    <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conv_ts_mean_overlap</span><span class="p">(</span>
+                        <span class="n">x</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="n">dilate_by_nsamples</span>
+                    <span class="p">),</span>
+                    <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                    <span class="n">result_type</span><span class="o">=</span><span class="s2">"broadcast"</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="n">first</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+                <span class="o">*</span><span class="n">training_cells</span><span class="p">(</span><span class="n">kept</span><span class="p">),</span>
+                <span class="n">n_iterations</span><span class="p">,</span>
+                <span class="n">tol</span><span class="p">,</span>
+                <span class="n">validation</span><span class="o">=</span><span class="p">(</span>
+                    <span class="n">obs_rows</span><span class="p">[</span><span class="n">held_out</span><span class="p">],</span>
+                    <span class="n">obs_cols</span><span class="p">[</span><span class="n">held_out</span><span class="p">],</span>
+                    <span class="n">obs_ratings</span><span class="p">[</span><span class="n">held_out</span><span class="p">],</span>
+                <span class="p">),</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">validation_history</span> <span class="o">=</span> <span class="n">first</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+            <span class="c1"># Only refit if the first stage did not diverge; if it did, the refit below runs as usual and reports it</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">first</span><span class="p">[</span><span class="mi">4</span><span class="p">]:</span>
+                <span class="c1"># The latest pass whose validation error was within the tolerance of the lowest. Later rather than lowest because the error after each pass jitters, so among passes that validation cannot tell apart the lowest is partly luck, and the refit has more ratings to train on than this stage did</span>
+                <span class="n">near_best</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation_history</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation_history</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">*</span> <span class="p">(</span>
+                    <span class="mi">1</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validation_tol</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">best_iteration</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">near_best</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">+</span> <span class="mi">1</span>
+                <span class="n">stopped_early</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">first</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span>
+                <span class="c1"># Then train on *all* of the observed ratings for that many passes, so the held-out ratings are not wasted</span>
+                <span class="n">n_iterations</span><span class="p">,</span> <span class="n">tol</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">best_iteration</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span>
+
+        <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">global_bias</span><span class="p">,</span>
+            <span class="n">error_history</span><span class="p">,</span>
+            <span class="n">_</span><span class="p">,</span>
+            <span class="n">converged</span><span class="p">,</span>
+            <span class="n">error_is_nan</span><span class="p">,</span>
+            <span class="n">n_iter</span><span class="p">,</span>
+            <span class="n">delta</span><span class="p">,</span>
+            <span class="n">norm_rmse</span><span class="p">,</span>
+            <span class="n">user_bias</span><span class="p">,</span>
+            <span class="n">user_vecs</span><span class="p">,</span>
+            <span class="n">item_bias</span><span class="p">,</span>
+            <span class="n">item_vecs</span><span class="p">,</span>
+        <span class="p">)</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span><span class="p">,</span> <span class="n">ratings</span><span class="p">,</span> <span class="n">n_iterations</span><span class="p">,</span> <span class="n">tol</span><span class="p">)</span>
+        <span class="n">converged</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">converged</span> <span class="ow">or</span> <span class="n">stopped_early</span><span class="p">)</span>
+
+        <span class="c1"># The kernel checks each error before updating, so an update that overflows on the last ratings it visits is never seen by that check. Catch it here so a diverged fit is always flagged</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">error_is_nan</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">arr</span> <span class="ow">in</span> <span class="p">(</span><span class="n">user_bias</span><span class="p">,</span> <span class="n">user_vecs</span><span class="p">,</span> <span class="n">item_bias</span><span class="p">,</span> <span class="n">item_vecs</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">error_is_nan</span><span class="p">,</span> <span class="n">converged</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">False</span>
+
+        <span class="c1"># Users and items with no training ratings are never updated, so they would be left with their random starting values. Give them the average of the trained factors instead, which predicts what the average user (or item) would</span>
+        <span class="c1"># With a temporal penalty, items without ratings have already been filled in from their neighbours</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">error_is_nan</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">vecs</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">[</span>
+                <span class="p">(</span><span class="n">user_vecs</span><span class="p">,</span> <span class="n">row_indices</span><span class="p">,</span> <span class="n">n_users</span><span class="p">),</span>
+                <span class="p">(</span><span class="n">item_vecs</span><span class="p">,</span> <span class="n">col_indices</span><span class="p">,</span> <span class="n">n_items</span><span class="p">),</span>
+            <span class="p">]:</span>
+                <span class="n">unrated</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">minlength</span><span class="o">=</span><span class="n">n</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+                <span class="k">if</span> <span class="n">vecs</span> <span class="ow">is</span> <span class="n">item_vecs</span> <span class="ow">and</span> <span class="n">temporal_reg</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="n">unrated</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">unrated</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+                    <span class="n">vecs</span><span class="p">[</span><span class="n">unrated</span><span class="p">]</span> <span class="o">=</span> <span class="n">vecs</span><span class="p">[</span><span class="o">~</span><span class="n">unrated</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+        <span class="c1"># Save outputs to model, orienting item factors back to factor x item</span>
         <span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">error_history</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">user_bias</span><span class="p">,</span>
@@ -1210,19 +1358,19 @@
             <span class="n">user_bias</span><span class="p">,</span>
             <span class="n">user_vecs</span><span class="p">,</span>
             <span class="n">item_bias</span><span class="p">,</span>
-            <span class="n">item_vecs</span><span class="p">,</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">item_vecs</span><span class="o">.</span><span class="n">T</span><span class="p">),</span>
         <span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_n_iter</span> <span class="o">=</span> <span class="n">n_iter</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_delta</span> <span class="o">=</span> <span class="n">delta</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_norm_rmse</span> <span class="o">=</span> <span class="n">norm_rmse</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">converged</span> <span class="o">=</span> <span class="n">converged</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">error_is_nan</span> <span class="o">=</span> <span class="n">error_is_nan</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">error_is_nan</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">error_is_nan</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">converged</span><span class="p">:</span>
                 <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\t</span><span class="s2">CONVERGED!"</span><span class="p">)</span>
                 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n\t</span><span class="s2">Final Iteration: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_iter</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-                <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\t</span><span class="s2">Final Delta: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_delta</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\t</span><span class="s2">Final Delta: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_delta</span><span class="si">:</span><span class="s2">.3g</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">error_is_nan</span><span class="p">:</span>
                 <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">FAILED TO CONVERGE (predictions are NaN)"</span><span class="p">)</span>
                 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n\t</span><span class="s2">Final Iteration: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_iter</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -1362,7 +1510,7 @@
 
 
 <h2 id="neighbors.models.NNMF_sgd.fit" class="doc doc-heading">
-<code class="highlight language-python"><span class="n">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">item_fact_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">user_fact_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">item_bias_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">user_bias_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="mf">0.001</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-06</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></code>
+<code class="highlight language-python"><span class="n">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_factors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">item_fact_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">user_fact_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">item_bias_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">user_bias_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="mf">0.001</span><span class="p">,</span> <span class="n">n_iterations</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-06</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">use_bias</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">temporal_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">temporal_order</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">validation_fraction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">patience</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></code>
 
 
 </h2>
@@ -1403,13 +1551,13 @@
       <tr>
         <td><code>item_bias_reg</code></td>
         <td><code>float</code></td>
-        <td><p>item factor bias term to apply. Defaults to 0.0.</p></td>
+        <td><p>item bias regularization to apply. Ignored when <code>use_bias=False</code>. Defaults to 0.0.</p></td>
         <td><code>0.0</code></td>
       </tr>
       <tr>
         <td><code>user_bias_reg</code></td>
         <td><code>float</code></td>
-        <td><p>user factor bias term to apply. Defaults to 0.0.</p></td>
+        <td><p>user bias regularization to apply. Ignored when <code>use_bias=False</code>. Defaults to 0.0.</p></td>
         <td><code>0.0</code></td>
       </tr>
       <tr>
@@ -1421,13 +1569,13 @@
       <tr>
         <td><code>n_iterations</code></td>
         <td><code>int</code></td>
-        <td><p>total number of training iterations if convergence is not achieved. Defaults to 5000.</p></td>
+        <td><p>total number of training iterations if convergence is not achieved. Defaults to 1000.</p></td>
         <td><code>1000</code></td>
       </tr>
       <tr>
         <td><code>tol</code></td>
         <td><code>float</code></td>
-        <td><p>Convergence criteria. Model is considered converged if the change in error during training &lt; tol. Defaults to 0.001.</p></td>
+        <td><p>Convergence criteria. Model is considered converged once the training error has changed by less than tol from one iteration to the next on <code>patience</code> iterations in a row. Defaults to 1e-6.</p></td>
         <td><code>1e-06</code></td>
       </tr>
       <tr>
@@ -1454,6 +1602,36 @@
         <td><p>explicit (min, max) bounds to clip to, e.g. the full rating scale. Defaults to None which uses the min and max of the observed (training) ratings.</p></td>
         <td><code>None</code></td>
       </tr>
+      <tr>
+        <td><code>use_bias</code></td>
+        <td><code>bool</code></td>
+        <td><p>include the mean rating and per-user and per-item offsets in the model. With False, <code>.global_bias</code>, <code>.user_bias</code> and <code>.item_bias</code> are all zero and predictions are just the product of the non-negative factors <code>user_vecs @ item_vecs</code>, i.e. a plain non-negative matrix factorization like <code>NNMF_mult</code> but trained with SGD and with the option of regularization. The factors then have to account for the overall level of the ratings themselves. Defaults to True.</p></td>
+        <td><code>True</code></td>
+      </tr>
+      <tr>
+        <td><code>temporal_reg</code></td>
+        <td><code>float</code></td>
+        <td><p>for time-series data whose items are equally spaced time-points. Penalizes changes in the item factors (and item biases) from one time-point to the next, so neighbouring time-points get similar predictions; larger values give smoother predictions. This is an alternative to <code>dilate_by_nsamples</code> that does not create extra training data, and it also fills in time-points that no user rated by interpolating between their neighbours. Unlike <code>BPMF(temporal_order=...)</code>, which learns how much to smooth, the amount here is fixed by this value and has to be chosen, e.g. by comparing held-out error across a few values spanning several orders of magnitude. Useful values depend on the rating scale, the learning rate and how sparse the ratings are: with the default learning rate and ratings on a 0-100 scale, values from around 1000 (half of time-points rated) to several hundred thousand (a few percent rated) have worked best. Defaults to 0.0 which treats items as exchangeable.</p></td>
+        <td><code>0.0</code></td>
+      </tr>
+      <tr>
+        <td><code>temporal_order</code></td>
+        <td><code>int</code></td>
+        <td><p>what <code>temporal_reg</code> penalizes. 1 penalizes changes between neighbouring time-points, which pulls trajectories toward being flat. 2 penalizes changes in the <em>rate</em> of change, which pulls them toward straight lines and so leaves steady trends alone. The same <code>temporal_reg</code> smooths much less with 2 than with 1, so it needs a larger value. Defaults to 1.</p></td>
+        <td><code>1</code></td>
+      </tr>
+      <tr>
+        <td><code>validation_fraction</code></td>
+        <td><code>float</code></td>
+        <td><p>turns on early stopping. This fraction of the observed ratings is set aside, the model is trained on the rest, and the error on the set-aside ratings is tracked after every iteration to find how long to train for before the model starts fitting noise. The model is then trained again on <em>all</em> of the observed ratings for that many iterations. The tracked error is saved in <code>.validation_history</code> and the number of iterations chosen in <code>.best_iteration</code>. Training is only cut short when the set-aside error gets clearly worse (more than 2% above its lowest value for <code>patience</code> iterations in a row), so a fit that keeps improving slowly runs for all <code>n_iterations</code>. Costs up to twice as long as a plain fit. Defaults to None which trains until the training error converges or <code>n_iterations</code> is reached.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>patience</code></td>
+        <td><code>int</code></td>
+        <td><p>how many iterations in a row a stopping criterion has to be met before training stops. Applies to <code>tol</code> and to early stopping. Defaults to 5.</p></td>
+        <td><code>5</code></td>
+      </tr>
   </tbody>
 </table>
         <details class="quote">
@@ -1472,6 +1650,11 @@
     <span class="n">dilate_by_nsamples</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="n">clip_predictions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="n">clip_range</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">use_bias</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">temporal_reg</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+    <span class="n">temporal_order</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">validation_fraction</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">patience</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
@@ -1481,27 +1664,40 @@
 <span class="sd">        n_factors (int, optional): number of factors to learn. Defaults to None which includes all factors.</span>
 <span class="sd">        item_fact_reg (float, optional): item factor regularization to apply. Defaults to 0.0.</span>
 <span class="sd">        user_fact_reg (float, optional): user factor regularization to apply. Defaults to 0.0.</span>
-<span class="sd">        item_bias_reg (float, optional): item factor bias term to apply. Defaults to 0.0.</span>
-<span class="sd">        user_bias_reg (float, optional): user factor bias term to apply. Defaults to 0.0.</span>
+<span class="sd">        item_bias_reg (float, optional): item bias regularization to apply. Ignored when `use_bias=False`. Defaults to 0.0.</span>
+<span class="sd">        user_bias_reg (float, optional): user bias regularization to apply. Ignored when `use_bias=False`. Defaults to 0.0.</span>
 <span class="sd">        learning_rate (float, optional): how quickly to integrate errors during training. Defaults to 0.001.</span>
-<span class="sd">        n_iterations (int, optional): total number of training iterations if convergence is not achieved. Defaults to 5000.</span>
-<span class="sd">        tol (float, optional): Convergence criteria. Model is considered converged if the change in error during training &lt; tol. Defaults to 0.001.</span>
+<span class="sd">        n_iterations (int, optional): total number of training iterations if convergence is not achieved. Defaults to 1000.</span>
+<span class="sd">        tol (float, optional): Convergence criteria. Model is considered converged once the training error has changed by less than tol from one iteration to the next on `patience` iterations in a row. Defaults to 1e-6.</span>
 <span class="sd">        verbose (bool, optional): print information about training. Defaults to False.</span>
 <span class="sd">        dilate_by_nsamples (int, optional): How many items to dilate by prior to training. Defaults to None.</span>
 <span class="sd">        clip_predictions (bool, optional): clip predictions to the rating range, since the unconstrained bias terms can otherwise push predictions outside it (e.g. negative values despite all-positive ratings). This is the same approach the [Surprise](https://surpriselib.com/) package takes when making predictions. Defaults to True.</span>
 <span class="sd">        clip_range (tuple, optional): explicit (min, max) bounds to clip to, e.g. the full rating scale. Defaults to None which uses the min and max of the observed (training) ratings.</span>
+<span class="sd">        use_bias (bool, optional): include the mean rating and per-user and per-item offsets in the model. With False, `.global_bias`, `.user_bias` and `.item_bias` are all zero and predictions are just the product of the non-negative factors `user_vecs @ item_vecs`, i.e. a plain non-negative matrix factorization like `NNMF_mult` but trained with SGD and with the option of regularization. The factors then have to account for the overall level of the ratings themselves. Defaults to True.</span>
+<span class="sd">        temporal_reg (float, optional): for time-series data whose items are equally spaced time-points. Penalizes changes in the item factors (and item biases) from one time-point to the next, so neighbouring time-points get similar predictions; larger values give smoother predictions. This is an alternative to `dilate_by_nsamples` that does not create extra training data, and it also fills in time-points that no user rated by interpolating between their neighbours. Unlike `BPMF(temporal_order=...)`, which learns how much to smooth, the amount here is fixed by this value and has to be chosen, e.g. by comparing held-out error across a few values spanning several orders of magnitude. Useful values depend on the rating scale, the learning rate and how sparse the ratings are: with the default learning rate and ratings on a 0-100 scale, values from around 1000 (half of time-points rated) to several hundred thousand (a few percent rated) have worked best. Defaults to 0.0 which treats items as exchangeable.</span>
+<span class="sd">        temporal_order (int, optional): what `temporal_reg` penalizes. 1 penalizes changes between neighbouring time-points, which pulls trajectories toward being flat. 2 penalizes changes in the *rate* of change, which pulls them toward straight lines and so leaves steady trends alone. The same `temporal_reg` smooths much less with 2 than with 1, so it needs a larger value. Defaults to 1.</span>
+<span class="sd">        validation_fraction (float, optional): turns on early stopping. This fraction of the observed ratings is set aside, the model is trained on the rest, and the error on the set-aside ratings is tracked after every iteration to find how long to train for before the model starts fitting noise. The model is then trained again on *all* of the observed ratings for that many iterations. The tracked error is saved in `.validation_history` and the number of iterations chosen in `.best_iteration`. Training is only cut short when the set-aside error gets clearly worse (more than 2% above its lowest value for `patience` iterations in a row), so a fit that keeps improving slowly runs for all `n_iterations`. Costs up to twice as long as a plain fit. Defaults to None which trains until the training error converges or `n_iterations` is reached.</span>
+<span class="sd">        patience (int, optional): how many iterations in a row a stopping criterion has to be met before training stops. Applies to `tol` and to early stopping. Defaults to 5.</span>
 <span class="sd">    """</span>
 
     <span class="c1"># Call parent fit which acts as a guard for non-masked data</span>
     <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
 
+    <span class="bp">self</span><span class="o">.</span><span class="n">_warn_unused_fit_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+
     <span class="c1"># initialize variables</span>
     <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span>
-
-    <span class="k">if</span> <span class="p">(</span>
-        <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_items</span> <span class="ow">and</span> <span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_users</span><span class="p">)</span>
-    <span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"n_factors must be an integer &lt; number of items and users"</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_check_n_factors</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_iterations</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">n_iterations</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"n_iterations must be an integer of at least 1"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">temporal_reg</span><span class="p">)</span> <span class="ow">or</span> <span class="n">temporal_reg</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"temporal_reg must be a non-negative number"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">temporal_order</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"temporal_order must be 1 or 2"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">patience</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">patience</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"patience must be an integer of at least 1"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">validation_fraction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">validation_fraction</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"validation_fraction must be between 0 and 1"</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">n_factors</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">n_factors</span> <span class="o">=</span> <span class="nb">min</span><span class="p">([</span><span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span><span class="p">])</span>
@@ -1512,74 +1708,161 @@
     <span class="bp">self</span><span class="o">.</span><span class="n">user_fact_reg</span> <span class="o">=</span> <span class="n">user_fact_reg</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">item_bias_reg</span> <span class="o">=</span> <span class="n">item_bias_reg</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">user_bias_reg</span> <span class="o">=</span> <span class="n">user_bias_reg</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">use_bias</span> <span class="o">=</span> <span class="n">use_bias</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">temporal_reg</span> <span class="o">=</span> <span class="n">temporal_reg</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">temporal_order</span> <span class="o">=</span> <span class="n">temporal_order</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">error_history</span> <span class="o">=</span> <span class="p">[]</span>
 
     <span class="c1"># Perform dilation if requested</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">dilate_mask</span><span class="p">(</span><span class="n">n_samples</span><span class="o">=</span><span class="n">dilate_by_nsamples</span><span class="p">)</span>
 
-    <span class="c1"># Get indices of training data to compute; np.nonzero returns a tuple of row and column indices that when iterated over simultaneosly yield the [row_index, col_index] of each training observation</span>
-    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_mask_dilated</span><span class="p">:</span>
-        <span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dilated_mask</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">nonzero</span><span class="p">()</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">nonzero</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">training_cells</span><span class="p">(</span><span class="n">frame</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Row indices, column indices and values of the non-missing cells; np.nonzero returns row and column indices that when iterated over simultaneosly yield the [row_index, col_index] of each training observation, and the values are aligned with them"""</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">values</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">]</span>
 
-    <span class="c1"># Convert tuples cause numba complains</span>
-    <span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">row_indices</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">col_indices</span><span class="p">)</span>
+    <span class="c1"># The training cells are read off masked_data itself (which respects dilation) rather than the mask. masked_data is built by aligning the mask to the data by label, so its non-missing cells are the training set even if the mask's rows or columns are in a different order to the data's</span>
+    <span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span><span class="p">,</span> <span class="n">ratings</span> <span class="o">=</span> <span class="n">training_cells</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ratings</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"There are no observed ratings to fit the model to"</span><span class="p">)</span>
 
-    <span class="c1"># Initialize global, user, and item biases and latent vectors</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">global_bias</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">user_bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_users</span><span class="p">)</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">item_bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_items</span><span class="p">)</span>
-
-    <span class="c1"># Initialize random values oriented these as user x factor, factor x item</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">user_vecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
+    <span class="c1"># Random starting values for the factors, oriented user x factor and item x factor. The kernel works on one contiguous row of factors per user and per item</span>
+    <span class="n">init_user_vecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">n_factors</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_users</span><span class="p">,</span> <span class="n">n_factors</span><span class="p">))</span>
     <span class="p">)</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">item_vecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">n_factors</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">n_items</span><span class="p">))</span>
+    <span class="n">init_item_vecs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+                <span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">n_factors</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">n_items</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">T</span>
     <span class="p">)</span>
-
-    <span class="n">X</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">masked_data</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
 
     <span class="c1"># Generate seed for shuffling within sgd</span>
     <span class="n">seed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
+    <span class="n">data_range</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_training_range</span><span class="p">()</span>
+    <span class="n">no_ratings</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 
-    <span class="c1"># Run SGD</span>
-    <span class="c1"># Silence numba warning until this issue gets fixed: https://github.com/numba/numba/issues/4585</span>
-    <span class="k">with</span> <span class="n">warnings</span><span class="o">.</span><span class="n">catch_warnings</span><span class="p">():</span>
-        <span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">category</span><span class="o">=</span><span class="n">NumbaPerformanceWarning</span><span class="p">)</span>
-        <span class="p">(</span>
-            <span class="n">error_history</span><span class="p">,</span>
-            <span class="n">converged</span><span class="p">,</span>
-            <span class="n">error_is_nan</span><span class="p">,</span>
-            <span class="n">n_iter</span><span class="p">,</span>
-            <span class="n">delta</span><span class="p">,</span>
-            <span class="n">norm_rmse</span><span class="p">,</span>
-            <span class="n">user_bias</span><span class="p">,</span>
-            <span class="n">user_vecs</span><span class="p">,</span>
-            <span class="n">item_bias</span><span class="p">,</span>
-            <span class="n">item_vecs</span><span class="p">,</span>
-        <span class="p">)</span> <span class="o">=</span> <span class="n">sgd</span><span class="p">(</span>
-            <span class="n">X</span><span class="p">,</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">n_iterations</span><span class="p">,</span> <span class="n">tol</span><span class="p">,</span> <span class="n">validation</span><span class="o">=</span><span class="n">no_ratings</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Train from the starting values on the given ratings"""</span>
+        <span class="c1"># Global, user, and item biases. Without biases these all stay at zero</span>
+        <span class="c1"># The global bias is the mean of the training ratings, so every rating counts equally however many ratings its item has</span>
+        <span class="n">global_bias</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="k">if</span> <span class="n">use_bias</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">sgd</span><span class="p">(</span>
+            <span class="n">values</span><span class="p">,</span>
+            <span class="n">rows</span><span class="p">,</span>
+            <span class="n">cols</span><span class="p">,</span>
             <span class="n">seed</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">global_bias</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">data_range</span><span class="p">,</span>
-            <span class="n">tol</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">user_bias</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">user_vecs</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">user_bias_reg</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">user_fact_reg</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">item_bias</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">item_vecs</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">item_bias_reg</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">item_fact_reg</span><span class="p">,</span>
+            <span class="n">global_bias</span><span class="p">,</span>
+            <span class="n">data_range</span><span class="p">,</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">tol</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_users</span><span class="p">),</span>
+            <span class="n">init_user_vecs</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">user_bias_reg</span><span class="p">),</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">user_fact_reg</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_items</span><span class="p">),</span>
+            <span class="n">init_item_vecs</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">item_bias_reg</span><span class="p">),</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">item_fact_reg</span><span class="p">),</span>
             <span class="n">n_iterations</span><span class="p">,</span>
-            <span class="n">row_indices</span><span class="p">,</span>
-            <span class="n">col_indices</span><span class="p">,</span>
-            <span class="n">learning_rate</span><span class="p">,</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">),</span>
+            <span class="n">use_bias</span><span class="p">,</span>
+            <span class="nb">float</span><span class="p">(</span><span class="n">temporal_reg</span><span class="p">),</span>
+            <span class="n">temporal_order</span><span class="p">,</span>
+            <span class="n">patience</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_validation_tol</span><span class="p">,</span>
+            <span class="n">validation</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span>
+            <span class="n">validation</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+            <span class="n">validation</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
             <span class="n">verbose</span><span class="p">,</span>
         <span class="p">)</span>
-    <span class="c1"># Save outputs to model</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">global_bias</span><span class="p">,</span> <span class="o">*</span><span class="n">out</span><span class="p">)</span>
+
+    <span class="bp">self</span><span class="o">.</span><span class="n">validation_history</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">best_iteration</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">stopped_early</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">validation_fraction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># Early stopping. Hold out some of the observed ratings, train on the rest while tracking error on the held-out ones, and note the pass at which that error was lowest</span>
+        <span class="c1"># The split is made on the raw observed ratings, before any dilation, so that no copy of a held-out rating is left among the training ratings</span>
+        <span class="n">observed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">mask</span><span class="p">]</span>
+        <span class="n">obs_rows</span><span class="p">,</span> <span class="n">obs_cols</span><span class="p">,</span> <span class="n">obs_ratings</span> <span class="o">=</span> <span class="n">training_cells</span><span class="p">(</span><span class="n">observed</span><span class="p">)</span>
+        <span class="n">n_val</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">validation_fraction</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">obs_ratings</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="n">n_val</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">n_val</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">obs_ratings</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"validation_fraction leaves no ratings to validate on or none to train on"</span>
+            <span class="p">)</span>
+        <span class="n">held_out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">random_state</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">obs_ratings</span><span class="p">))[:</span><span class="n">n_val</span><span class="p">]</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="n">observed</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">kept</span><span class="p">[</span><span class="n">obs_rows</span><span class="p">[</span><span class="n">held_out</span><span class="p">],</span> <span class="n">obs_cols</span><span class="p">[</span><span class="n">held_out</span><span class="p">]]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">kept</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">observed</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">observed</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">dilate_by_nsamples</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="n">kept</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
+                <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conv_ts_mean_overlap</span><span class="p">(</span>
+                    <span class="n">x</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="n">dilate_by_nsamples</span>
+                <span class="p">),</span>
+                <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                <span class="n">result_type</span><span class="o">=</span><span class="s2">"broadcast"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+            <span class="o">*</span><span class="n">training_cells</span><span class="p">(</span><span class="n">kept</span><span class="p">),</span>
+            <span class="n">n_iterations</span><span class="p">,</span>
+            <span class="n">tol</span><span class="p">,</span>
+            <span class="n">validation</span><span class="o">=</span><span class="p">(</span>
+                <span class="n">obs_rows</span><span class="p">[</span><span class="n">held_out</span><span class="p">],</span>
+                <span class="n">obs_cols</span><span class="p">[</span><span class="n">held_out</span><span class="p">],</span>
+                <span class="n">obs_ratings</span><span class="p">[</span><span class="n">held_out</span><span class="p">],</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">validation_history</span> <span class="o">=</span> <span class="n">first</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+        <span class="c1"># Only refit if the first stage did not diverge; if it did, the refit below runs as usual and reports it</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">first</span><span class="p">[</span><span class="mi">4</span><span class="p">]:</span>
+            <span class="c1"># The latest pass whose validation error was within the tolerance of the lowest. Later rather than lowest because the error after each pass jitters, so among passes that validation cannot tell apart the lowest is partly luck, and the refit has more ratings to train on than this stage did</span>
+            <span class="n">near_best</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation_history</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">validation_history</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">*</span> <span class="p">(</span>
+                <span class="mi">1</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validation_tol</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">best_iteration</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">near_best</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="n">stopped_early</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">first</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span>
+            <span class="c1"># Then train on *all* of the observed ratings for that many passes, so the held-out ratings are not wasted</span>
+            <span class="n">n_iterations</span><span class="p">,</span> <span class="n">tol</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">best_iteration</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span>
+
+    <span class="p">(</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">global_bias</span><span class="p">,</span>
+        <span class="n">error_history</span><span class="p">,</span>
+        <span class="n">_</span><span class="p">,</span>
+        <span class="n">converged</span><span class="p">,</span>
+        <span class="n">error_is_nan</span><span class="p">,</span>
+        <span class="n">n_iter</span><span class="p">,</span>
+        <span class="n">delta</span><span class="p">,</span>
+        <span class="n">norm_rmse</span><span class="p">,</span>
+        <span class="n">user_bias</span><span class="p">,</span>
+        <span class="n">user_vecs</span><span class="p">,</span>
+        <span class="n">item_bias</span><span class="p">,</span>
+        <span class="n">item_vecs</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">row_indices</span><span class="p">,</span> <span class="n">col_indices</span><span class="p">,</span> <span class="n">ratings</span><span class="p">,</span> <span class="n">n_iterations</span><span class="p">,</span> <span class="n">tol</span><span class="p">)</span>
+    <span class="n">converged</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">converged</span> <span class="ow">or</span> <span class="n">stopped_early</span><span class="p">)</span>
+
+    <span class="c1"># The kernel checks each error before updating, so an update that overflows on the last ratings it visits is never seen by that check. Catch it here so a diverged fit is always flagged</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">error_is_nan</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">arr</span> <span class="ow">in</span> <span class="p">(</span><span class="n">user_bias</span><span class="p">,</span> <span class="n">user_vecs</span><span class="p">,</span> <span class="n">item_bias</span><span class="p">,</span> <span class="n">item_vecs</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="n">error_is_nan</span><span class="p">,</span> <span class="n">converged</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">False</span>
+
+    <span class="c1"># Users and items with no training ratings are never updated, so they would be left with their random starting values. Give them the average of the trained factors instead, which predicts what the average user (or item) would</span>
+    <span class="c1"># With a temporal penalty, items without ratings have already been filled in from their neighbours</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">error_is_nan</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">vecs</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">[</span>
+            <span class="p">(</span><span class="n">user_vecs</span><span class="p">,</span> <span class="n">row_indices</span><span class="p">,</span> <span class="n">n_users</span><span class="p">),</span>
+            <span class="p">(</span><span class="n">item_vecs</span><span class="p">,</span> <span class="n">col_indices</span><span class="p">,</span> <span class="n">n_items</span><span class="p">),</span>
+        <span class="p">]:</span>
+            <span class="n">unrated</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">minlength</span><span class="o">=</span><span class="n">n</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+            <span class="k">if</span> <span class="n">vecs</span> <span class="ow">is</span> <span class="n">item_vecs</span> <span class="ow">and</span> <span class="n">temporal_reg</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">unrated</span><span class="o">.</span><span class="n">any</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">unrated</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+                <span class="n">vecs</span><span class="p">[</span><span class="n">unrated</span><span class="p">]</span> <span class="o">=</span> <span class="n">vecs</span><span class="p">[</span><span class="o">~</span><span class="n">unrated</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="c1"># Save outputs to model, orienting item factors back to factor x item</span>
     <span class="p">(</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">error_history</span><span class="p">,</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">user_bias</span><span class="p">,</span>
@@ -1591,19 +1874,19 @@
         <span class="n">user_bias</span><span class="p">,</span>
         <span class="n">user_vecs</span><span class="p">,</span>
         <span class="n">item_bias</span><span class="p">,</span>
-        <span class="n">item_vecs</span><span class="p">,</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">item_vecs</span><span class="o">.</span><span class="n">T</span><span class="p">),</span>
     <span class="p">)</span>
 
     <span class="bp">self</span><span class="o">.</span><span class="n">_n_iter</span> <span class="o">=</span> <span class="n">n_iter</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_delta</span> <span class="o">=</span> <span class="n">delta</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_norm_rmse</span> <span class="o">=</span> <span class="n">norm_rmse</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">converged</span> <span class="o">=</span> <span class="n">converged</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">error_is_nan</span> <span class="o">=</span> <span class="n">error_is_nan</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">error_is_nan</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">error_is_nan</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">converged</span><span class="p">:</span>
             <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n\t</span><span class="s2">CONVERGED!"</span><span class="p">)</span>
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n\t</span><span class="s2">Final Iteration: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_iter</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\t</span><span class="s2">Final Delta: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_delta</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\t</span><span class="s2">Final Delta: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_delta</span><span class="si">:</span><span class="s2">.3g</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">error_is_nan</span><span class="p">:</span>
             <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\t</span><span class="s2">FAILED TO CONVERGE (predictions are NaN)"</span><span class="p">)</span>
             <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n\t</span><span class="s2">Final Iteration: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_iter</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>

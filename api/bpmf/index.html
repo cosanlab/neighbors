@@ -448,6 +448,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../models/nnmf_sgd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-negative Matrix Factorization by SGD (NNMF_sgd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../models/bpmf/" class="md-nav__link">
         
   
@@ -1158,16 +1186,10 @@
 
         <span class="c1"># Call parent fit which acts as a guard for non-masked data</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_warn_unused_fit_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
 
         <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span>
-
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">))</span> <span class="ow">or</span> <span class="p">(</span>
-            <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span>
-            <span class="ow">and</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_items</span> <span class="ow">and</span> <span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_users</span><span class="p">))</span>
-        <span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">"n_factors must be a positive integer &lt; number of items and users"</span>
-            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_n_factors</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[</span>
             <span class="p">(</span><span class="s2">"n_samples"</span><span class="p">,</span> <span class="n">n_samples</span><span class="p">),</span>
             <span class="p">(</span><span class="s2">"burn_in"</span><span class="p">,</span> <span class="n">burn_in</span><span class="p">),</span>
@@ -1603,16 +1625,10 @@
 
     <span class="c1"># Call parent fit which acts as a guard for non-masked data</span>
     <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_warn_unused_fit_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span>
-
-    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">))</span> <span class="ow">or</span> <span class="p">(</span>
-        <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span>
-        <span class="ow">and</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="p">(</span><span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_items</span> <span class="ow">and</span> <span class="n">n_factors</span> <span class="o">&gt;</span> <span class="n">n_users</span><span class="p">))</span>
-    <span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-            <span class="s2">"n_factors must be a positive integer &lt; number of items and users"</span>
-        <span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_check_n_factors</span><span class="p">(</span><span class="n">n_factors</span><span class="p">,</span> <span class="n">n_users</span><span class="p">,</span> <span class="n">n_items</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">[</span>
         <span class="p">(</span><span class="s2">"n_samples"</span><span class="p">,</span> <span class="n">n_samples</span><span class="p">),</span>
         <span class="p">(</span><span class="s2">"burn_in"</span><span class="p">,</span> <span class="n">burn_in</span><span class="p">),</span>

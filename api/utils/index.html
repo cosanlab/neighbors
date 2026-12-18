@@ -446,6 +446,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../models/nnmf_sgd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-negative Matrix Factorization by SGD (NNMF_sgd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../models/bpmf/" class="md-nav__link">
         
   
@@ -1027,6 +1055,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#neighbors.utils.tune_hyperparameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tune_hyperparameters()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#neighbors.utils.unflatten_dataframe" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1205,6 +1244,17 @@
     <span class="md-ellipsis">
       
         split_train_test()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neighbors.utils.tune_hyperparameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tune_hyperparameters()
       
     </span>
   </a>
@@ -2466,23 +2516,321 @@
 <span class="sd">    """</span>
 
     <span class="n">random_state</span> <span class="o">=</span> <span class="n">check_random_state</span><span class="p">(</span><span class="n">random_state</span><span class="p">)</span>
-    <span class="n">flat</span> <span class="o">=</span> <span class="n">flatten_dataframe</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+    <span class="c1"># Shuffle the positions of the cells rather than the cells themselves. This makes the same random draws as shuffling an array with one row per cell, so a given random_state gives the same folds as it always has</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">shuffle</span><span class="p">:</span>
-        <span class="n">random_state</span><span class="o">.</span><span class="n">shuffle</span><span class="p">(</span><span class="n">flat</span><span class="p">)</span>
+        <span class="n">random_state</span><span class="o">.</span><span class="n">shuffle</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_frame</span><span class="p">(</span><span class="n">flat_values</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+            <span class="n">flat_values</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span>
+        <span class="p">)</span>
+
     <span class="n">start</span><span class="p">,</span> <span class="n">stop</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
     <span class="k">for</span> <span class="n">fold</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_folds</span><span class="p">):</span>
         <span class="n">start</span> <span class="o">=</span> <span class="n">stop</span>
-        <span class="n">stop</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">flat</span><span class="p">)</span> <span class="o">//</span> <span class="n">n_folds</span>
-        <span class="k">if</span> <span class="n">fold</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">flat</span><span class="p">)</span> <span class="o">%</span> <span class="n">n_folds</span><span class="p">:</span>
+        <span class="n">stop</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">//</span> <span class="n">n_folds</span>
+        <span class="k">if</span> <span class="n">fold</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">%</span> <span class="n">n_folds</span><span class="p">:</span>
             <span class="n">stop</span> <span class="o">+=</span> <span class="mi">1</span>
 
-        <span class="n">train</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">elem</span> <span class="k">for</span> <span class="n">elem</span> <span class="ow">in</span> <span class="n">chain</span><span class="p">(</span><span class="n">flat</span><span class="p">[:</span><span class="n">start</span><span class="p">],</span> <span class="n">flat</span><span class="p">[</span><span class="n">stop</span><span class="p">:])])</span>
-        <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">elem</span> <span class="k">for</span> <span class="n">elem</span> <span class="ow">in</span> <span class="n">flat</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">]])</span>
+        <span class="n">test_cells</span> <span class="o">=</span> <span class="n">order</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">stop</span><span class="p">]</span>
+        <span class="n">train</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">train</span><span class="p">[</span><span class="n">test_cells</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+        <span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+        <span class="n">test</span><span class="p">[</span><span class="n">test_cells</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="n">test_cells</span><span class="p">]</span>
 
-        <span class="k">yield</span> <span class="p">(</span>
-            <span class="n">unflatten_dataframe</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">like_dataframe</span><span class="o">=</span><span class="n">data</span><span class="p">),</span>
-            <span class="n">unflatten_dataframe</span><span class="p">(</span><span class="n">test</span><span class="p">,</span> <span class="n">like_dataframe</span><span class="o">=</span><span class="n">data</span><span class="p">),</span>
+        <span class="k">yield</span> <span class="n">to_frame</span><span class="p">(</span><span class="n">train</span><span class="p">),</span> <span class="n">to_frame</span><span class="p">(</span><span class="n">test</span><span class="p">)</span>
+</code></pre></div>
+        </details>
+    </div>
+
+  </div>
+
+
+
+  <div class="doc doc-object doc-function">
+
+
+
+<h2 id="neighbors.utils.tune_hyperparameters" class="doc doc-heading">
+<code class="highlight language-python"><span class="n">tune_hyperparameters</span><span class="p">(</span><span class="n">algorithm</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">param_grid</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="s1">'rmse'</span><span class="p">,</span> <span class="n">by_user</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">n_iter</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">n_folds</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">fit_kwargs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">nested</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">n_inner_folds</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">parallelize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+
+
+</h2>
+
+    <div class="doc doc-contents ">
+
+      <p>Choose <code>.fit()</code> arguments for a model (e.g. regularization strengths) by how well each candidate predicts held-out ratings. Every combination of the values in <code>param_grid</code> is fit and scored on the same train/test splits, and the combination with the best average score is returned.</p>
+<p>Splits are made the same way as in <code>estimate_performance</code>. If input data is dense (contains no missing values) it is randomly masked <code>n_iter</code> times according to <code>n_mask_items</code>, and models are scored on the masked-out values. If input data is already sparse, its observed values are split into <code>n_folds</code> folds, and models are scored on the held-out fold.</p>
+<p><strong>Note</strong>: the score of the winning combination in <code>results</code> is an optimistic estimate of how well it will do on new data, because the same held-out values were used to pick it. The more combinations are compared and the fewer held-out ratings there are, the larger this optimism is. Use <code>nested=True</code> to also get an estimate that does not have this problem: each split's training data is itself split into <code>n_inner_folds</code> folds to choose a combination without looking at that split's test data, and only then is the chosen combination scored on the test data. This costs roughly <code>n_inner_folds</code> times as many fits. It also means combinations are chosen on <em>less</em> data than they will finally be fit to (a fraction <code>1 - 1 / n_inner_folds</code> of each training split), which on very sparse data can favor more regularization than the full data need; using more inner folds reduces this.</p>
+
+<p><strong>Parameters:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Description</th>
+      <th>Default</th>
+    </tr>
+  </thead>
+  <tbody>
+      <tr>
+        <td><code>algorithm</code></td>
+        <td><code>neighbors.model</code></td>
+        <td><p>an uninitialized model, e.g. <code>NNMF_sgd</code></p></td>
+        <td><em>required</em></td>
+      </tr>
+      <tr>
+        <td><code>data</code></td>
+        <td><code>pd.DataFrame</code></td>
+        <td><p>a users x item dataframe</p></td>
+        <td><em>required</em></td>
+      </tr>
+      <tr>
+        <td><code>param_grid</code></td>
+        <td><code>dict</code></td>
+        <td><p>maps names of <code>.fit()</code> arguments to lists of values to try, e.g. <code>{"user_fact_reg": [0, 0.01, 0.1], "item_fact_reg": [0, 0.01, 0.1]}</code>. Every combination is tried, so the number of fits is the product of the list lengths times the number of splits</p></td>
+        <td><em>required</em></td>
+      </tr>
+      <tr>
+        <td><code>metric</code></td>
+        <td><code>str</code></td>
+        <td><p>what to choose by, one of 'rmse', 'mse', 'mae' or 'correlation'. Defaults to 'rmse'.</p></td>
+        <td><code>&#39;rmse&#39;</code></td>
+      </tr>
+      <tr>
+        <td><code>by_user</code></td>
+        <td><code>bool</code></td>
+        <td><p>score each user separately and average over users, rather than scoring all held-out ratings together. Defaults to False.</p></td>
+        <td><code>False</code></td>
+      </tr>
+      <tr>
+        <td><code>n_iter</code></td>
+        <td><code>int</code></td>
+        <td><p>number of random maskings for dense data. Defaults to 5.</p></td>
+        <td><code>5</code></td>
+      </tr>
+      <tr>
+        <td><code>n_folds</code></td>
+        <td><code>int</code></td>
+        <td><p>number of folds for sparse data. Defaults to 5.</p></td>
+        <td><code>5</code></td>
+      </tr>
+      <tr>
+        <td><code>n_mask_items</code></td>
+        <td><code>int/float</code></td>
+        <td><p>how much to randomly sparsify dense data each iteration. Defaults to masking out 20% of observed values. <strong>Ignored if input data is already sparse.</strong></p></td>
+        <td><code>0.2</code></td>
+      </tr>
+      <tr>
+        <td><code>fit_kwargs</code></td>
+        <td><code>dict</code></td>
+        <td><p><code>.fit()</code> arguments to hold fixed for every combination. Defaults to {}.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>nested</code></td>
+        <td><code>bool</code></td>
+        <td><p>also estimate out-of-sample performance of the whole procedure with nested cross-validation. Defaults to False.</p></td>
+        <td><code>False</code></td>
+      </tr>
+      <tr>
+        <td><code>n_inner_folds</code></td>
+        <td><code>int</code></td>
+        <td><p>number of folds each training split is divided into when <code>nested=True</code>. Defaults to 5.</p></td>
+        <td><code>5</code></td>
+      </tr>
+      <tr>
+        <td><code>random_state</code></td>
+        <td><code>None, int, RandomState</code></td>
+        <td><p>a seed or random state used for all internal random operations (e.g. random masking, cv splitting, etc). Passing None will generate a new random seed; Default None.</p></td>
+        <td><code>None</code></td>
+      </tr>
+      <tr>
+        <td><code>parallelize</code></td>
+        <td><code>bool</code></td>
+        <td><p>Use multiple <em>threads</em> to run fits in parallel. Default False.</p></td>
+        <td><code>False</code></td>
+      </tr>
+      <tr>
+        <td><code>verbose</code></td>
+        <td><code>bool</code></td>
+        <td><p>print information messages on execution; Default False.</p></td>
+        <td><code>False</code></td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>Returns:</strong></p>
+<table>
+  <thead>
+    <tr>
+      <th>Type</th>
+      <th>Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>dict</code></td>
+      <td><p>with keys
+    'best_params': the combination with the best average score, as a dictionary that can be passed to <code>.fit()</code>
+    'results': one row per combination with its 'mean' and 'std' score over splits and the number of splits on which it 'failed' to fit (e.g. diverged), best first. Combinations that failed on any split have a NaN mean and are never chosen
+    'nested_scores': None unless <code>nested=True</code>, in which case one row per split with the combination chosen using only that split's training data and its 'score' on that split's test data. The mean of 'score' is the estimate of out-of-sample performance to report</p></td>
+    </tr>
+  </tbody>
+</table>
+        <details class="quote">
+          <summary>Source code in <code>neighbors/utils.py</code></summary>
+          <div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">tune_hyperparameters</span><span class="p">(</span>
+    <span class="n">algorithm</span><span class="p">,</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
+    <span class="n">param_grid</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">metric</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"rmse"</span><span class="p">,</span>
+    <span class="n">by_user</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">n_iter</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
+    <span class="n">n_folds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
+    <span class="n">n_mask_items</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span> <span class="o">=</span> <span class="mf">0.2</span><span class="p">,</span>
+    <span class="n">fit_kwargs</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">nested</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">n_inner_folds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
+    <span class="n">random_state</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">parallelize</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Choose `.fit()` arguments for a model (e.g. regularization strengths) by how well each candidate predicts held-out ratings. Every combination of the values in `param_grid` is fit and scored on the same train/test splits, and the combination with the best average score is returned.</span>
+
+<span class="sd">    Splits are made the same way as in `estimate_performance`. If input data is dense (contains no missing values) it is randomly masked `n_iter` times according to `n_mask_items`, and models are scored on the masked-out values. If input data is already sparse, its observed values are split into `n_folds` folds, and models are scored on the held-out fold.</span>
+
+<span class="sd">    **Note**: the score of the winning combination in `results` is an optimistic estimate of how well it will do on new data, because the same held-out values were used to pick it. The more combinations are compared and the fewer held-out ratings there are, the larger this optimism is. Use `nested=True` to also get an estimate that does not have this problem: each split's training data is itself split into `n_inner_folds` folds to choose a combination without looking at that split's test data, and only then is the chosen combination scored on the test data. This costs roughly `n_inner_folds` times as many fits. It also means combinations are chosen on *less* data than they will finally be fit to (a fraction `1 - 1 / n_inner_folds` of each training split), which on very sparse data can favor more regularization than the full data need; using more inner folds reduces this.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        algorithm (neighbors.model): an uninitialized model, e.g. `NNMF_sgd`</span>
+<span class="sd">        data (pd.DataFrame): a users x item dataframe</span>
+<span class="sd">        param_grid (dict): maps names of `.fit()` arguments to lists of values to try, e.g. `{"user_fact_reg": [0, 0.01, 0.1], "item_fact_reg": [0, 0.01, 0.1]}`. Every combination is tried, so the number of fits is the product of the list lengths times the number of splits</span>
+<span class="sd">        metric (str, optional): what to choose by, one of 'rmse', 'mse', 'mae' or 'correlation'. Defaults to 'rmse'.</span>
+<span class="sd">        by_user (bool, optional): score each user separately and average over users, rather than scoring all held-out ratings together. Defaults to False.</span>
+<span class="sd">        n_iter (int, optional): number of random maskings for dense data. Defaults to 5.</span>
+<span class="sd">        n_folds (int, optional): number of folds for sparse data. Defaults to 5.</span>
+<span class="sd">        n_mask_items (int/float, optional): how much to randomly sparsify dense data each iteration. Defaults to masking out 20% of observed values. **Ignored if input data is already sparse.**</span>
+<span class="sd">        fit_kwargs (dict, optional): `.fit()` arguments to hold fixed for every combination. Defaults to {}.</span>
+<span class="sd">        nested (bool, optional): also estimate out-of-sample performance of the whole procedure with nested cross-validation. Defaults to False.</span>
+<span class="sd">        n_inner_folds (int, optional): number of folds each training split is divided into when `nested=True`. Defaults to 5.</span>
+<span class="sd">        random_state (None, int, RandomState): a seed or random state used for all internal random operations (e.g. random masking, cv splitting, etc). Passing None will generate a new random seed; Default None.</span>
+<span class="sd">        parallelize (bool, optional): Use multiple *threads* to run fits in parallel. Default False.</span>
+<span class="sd">        verbose (bool, optional): print information messages on execution; Default False.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        dict: with keys</span>
+<span class="sd">            'best_params': the combination with the best average score, as a dictionary that can be passed to `.fit()`</span>
+<span class="sd">            'results': one row per combination with its 'mean' and 'std' score over splits and the number of splits on which it 'failed' to fit (e.g. diverged), best first. Combinations that failed on any split have a NaN mean and are never chosen</span>
+<span class="sd">            'nested_scores': None unless `nested=True`, in which case one row per split with the combination chosen using only that split's training data and its 'score' on that split's test data. The mean of 'score' is the estimate of out-of-sample performance to report</span>
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="n">metric</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"rmse"</span><span class="p">,</span> <span class="s2">"mse"</span><span class="p">,</span> <span class="s2">"mae"</span><span class="p">,</span> <span class="s2">"correlation"</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"metric must be one of 'rmse', 'mse', 'mae', or 'correlation'"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">param_grid</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">param_grid</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"param_grid must be a dictionary of .fit() argument names to lists of values"</span>
         <span class="p">)</span>
+    <span class="n">param_grid</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="p">[</span><span class="n">values</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">numbers</span><span class="o">.</span><span class="n">Number</span><span class="p">))</span> <span class="ow">or</span> <span class="n">values</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">param_grid</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">param_grid</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"every argument in param_grid needs at least one value"</span><span class="p">)</span>
+    <span class="n">fit_kwargs</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">fit_kwargs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">fit_kwargs</span>
+    <span class="n">overlap</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">param_grid</span><span class="p">)</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">fit_kwargs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">overlap</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">overlap</span><span class="p">)</span><span class="si">}</span><span class="s2"> appear in both param_grid and fit_kwargs. List an argument in only one of them"</span>
+        <span class="p">)</span>
+
+    <span class="n">random_state</span> <span class="o">=</span> <span class="n">check_random_state</span><span class="p">(</span><span class="n">random_state</span><span class="p">)</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">param_grid</span><span class="p">)</span>
+    <span class="n">combinations</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">product</span><span class="p">(</span><span class="o">*</span><span class="n">param_grid</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="p">]</span>
+    <span class="n">splits</span> <span class="o">=</span> <span class="n">_train_test_splits</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_iter</span><span class="p">,</span> <span class="n">n_folds</span><span class="p">,</span> <span class="n">n_mask_items</span><span class="p">,</span> <span class="n">random_state</span><span class="p">)</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">random_state</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">splits</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Comparing </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">combinations</span><span class="p">)</span><span class="si">}</span><span class="s2"> combinations on </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">splits</span><span class="p">)</span><span class="si">}</span><span class="s2"> splits (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">combinations</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">splits</span><span class="p">)</span><span class="si">}</span><span class="s2"> fits)"</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">summarize</span><span class="p">(</span><span class="n">scores</span><span class="p">):</span>
+        <span class="c1"># A plain mean is NaN for any combination that failed on at least one split, which is what keeps it from being chosen</span>
+        <span class="k">return</span> <span class="n">scores</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="mi">32</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">cpu_count</span><span class="p">()</span> <span class="o">+</span> <span class="mi">4</span><span class="p">)</span> <span class="k">if</span> <span class="n">parallelize</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
+        <span class="n">run</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">map</span> <span class="k">if</span> <span class="n">parallelize</span> <span class="k">else</span> <span class="nb">map</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">_search_grid</span><span class="p">(</span>
+            <span class="n">algorithm</span><span class="p">,</span> <span class="n">splits</span><span class="p">,</span> <span class="n">combinations</span><span class="p">,</span> <span class="n">fit_kwargs</span><span class="p">,</span> <span class="n">metric</span><span class="p">,</span> <span class="n">by_user</span><span class="p">,</span> <span class="n">seeds</span><span class="p">,</span> <span class="n">run</span>
+        <span class="p">)</span>
+        <span class="n">mean</span><span class="p">,</span> <span class="n">failed</span> <span class="o">=</span> <span class="n">summarize</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="n">_best_combination</span><span class="p">(</span><span class="n">mean</span><span class="p">,</span> <span class="n">metric</span><span class="p">)</span>
+
+        <span class="n">nested_scores</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">nested</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                <span class="nb">print</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Nested cross-validation: repeating the comparison within each of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">splits</span><span class="p">)</span><span class="si">}</span><span class="s2"> training splits using </span><span class="si">{</span><span class="n">n_inner_folds</span><span class="si">}</span><span class="s2"> folds"</span>
+                <span class="p">)</span>
+            <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">test</span><span class="p">),</span> <span class="n">seed</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">splits</span><span class="p">,</span> <span class="n">seeds</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                <span class="n">inner_state</span> <span class="o">=</span> <span class="n">check_random_state</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">))</span>
+                <span class="n">inner_splits</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+                    <span class="n">split_train_test</span><span class="p">(</span><span class="n">train</span><span class="p">,</span> <span class="n">n_inner_folds</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="n">inner_state</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">inner_seeds</span> <span class="o">=</span> <span class="n">inner_state</span><span class="o">.</span><span class="n">randint</span><span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">iinfo</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">inner_splits</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">inner_mean</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">summarize</span><span class="p">(</span>
+                    <span class="n">_search_grid</span><span class="p">(</span>
+                        <span class="n">algorithm</span><span class="p">,</span>
+                        <span class="n">inner_splits</span><span class="p">,</span>
+                        <span class="n">combinations</span><span class="p">,</span>
+                        <span class="n">fit_kwargs</span><span class="p">,</span>
+                        <span class="n">metric</span><span class="p">,</span>
+                        <span class="n">by_user</span><span class="p">,</span>
+                        <span class="n">inner_seeds</span><span class="p">,</span>
+                        <span class="n">run</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">chosen</span> <span class="o">=</span> <span class="n">combinations</span><span class="p">[</span><span class="n">_best_combination</span><span class="p">(</span><span class="n">inner_mean</span><span class="p">,</span> <span class="n">metric</span><span class="p">)]</span>
+                <span class="c1"># The test data only enter here, after the combination has been chosen</span>
+                <span class="n">score</span> <span class="o">=</span> <span class="n">_fit_and_score</span><span class="p">(</span>
+                    <span class="n">algorithm</span><span class="p">,</span>
+                    <span class="n">train</span><span class="p">,</span>
+                    <span class="n">test</span><span class="p">,</span>
+                    <span class="p">{</span><span class="o">**</span><span class="n">fit_kwargs</span><span class="p">,</span> <span class="o">**</span><span class="n">chosen</span><span class="p">},</span>
+                    <span class="n">metric</span><span class="p">,</span>
+                    <span class="n">by_user</span><span class="p">,</span>
+                    <span class="n">seed</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="o">**</span><span class="n">chosen</span><span class="p">,</span> <span class="s2">"score"</span><span class="p">:</span> <span class="n">score</span><span class="p">})</span>
+            <span class="n">nested_scores</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+            <span class="n">nested_scores</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="s2">"split"</span>
+
+    <span class="n">results</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">combinations</span><span class="p">)</span>
+    <span class="n">results</span><span class="p">[</span><span class="s2">"mean"</span><span class="p">],</span> <span class="n">results</span><span class="p">[</span><span class="s2">"std"</span><span class="p">],</span> <span class="n">results</span><span class="p">[</span><span class="s2">"failed"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">mean</span><span class="p">,</span>
+        <span class="n">scores</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+        <span class="n">failed</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">results</span> <span class="o">=</span> <span class="n">results</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span>
+        <span class="n">by</span><span class="o">=</span><span class="s2">"mean"</span><span class="p">,</span> <span class="n">ascending</span><span class="o">=</span><span class="n">metric</span> <span class="o">!=</span> <span class="s2">"correlation"</span><span class="p">,</span> <span class="n">na_position</span><span class="o">=</span><span class="s2">"last"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"best_params"</span><span class="p">:</span> <span class="n">combinations</span><span class="p">[</span><span class="n">best</span><span class="p">],</span>
+        <span class="s2">"results"</span><span class="p">:</span> <span class="n">results</span><span class="p">,</span>
+        <span class="s2">"nested_scores"</span><span class="p">:</span> <span class="n">nested_scores</span><span class="p">,</span>
+    <span class="p">}</span>
 </code></pre></div>
         </details>
     </div>

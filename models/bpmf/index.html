@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://cosanlab.github.io/neighbors/models/bpmf/">
       
       
-        <link rel="prev" href="../..">
+        <link rel="prev" href="../nnmf_sgd/">
       
       
         <link rel="next" href="../bptf/">
@@ -442,6 +442,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nnmf_sgd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Non-negative Matrix Factorization by SGD (NNMF_sgd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1422,7 +1450,7 @@ r_{ij} \sim \mathcal{N}\!\left(\mathbf{u}_i^\top \mathbf{v}_j,\; \alpha_i^{-1}\r
 </code></pre></div>
 <p><code>user_noise_std</code> is useful in its own right as a per-user reliability estimate.</p>
 <h3 id="time-series-data-a-temporal-prior">Time-series data: a temporal prior</h3>
-<p>When the items are consecutive time-points, such as continuous ratings of a film, neighbouring columns are not exchangeable. The other models handle this by <a href="../../examples/timeseries-data/">dilating</a> the observed ratings. <code>BPMF</code> can instead replace the prior on the item vectors with a random walk over time, in the spirit of the dynamic factor models of <a href="#references">Xiong et al. (2010)</a> and <a href="#references">Chen &amp; Sun (2021)</a>:</p>
+<p>When the items are consecutive time-points, such as continuous ratings of a film, neighbouring columns are not exchangeable. The other models handle this by <a href="../../examples/timeseries-data/">dilating</a> the observed ratings, and <code>NNMF_sgd</code> also offers a <a href="../nnmf_sgd/#time-series-data-a-temporal-penalty">temporal penalty</a> whose strength has to be chosen. <code>BPMF</code> can instead replace the prior on the item vectors with a random walk over time, in the spirit of the dynamic factor models of <a href="#references">Xiong et al. (2010)</a> and <a href="#references">Chen &amp; Sun (2021)</a>:</p>
 <div class="arithmatex">\[
 \begin{aligned}
 \mathbf{v}_t &amp;= \mathbf{v}_{t-1} + \boldsymbol{\epsilon}_t \\
