@@ -503,6 +503,14 @@ class Base:
                 stacklevel=2,
             )
 
+    def _warn_unused_fit_kwargs(self, kwargs):
+        """Warn about `.fit()` arguments this model does not have. They are accepted so that one dictionary of arguments can be passed to different models, but a misspelled argument would otherwise be ignored without a trace."""
+        if kwargs:
+            warnings.warn(
+                f"{self.__class__.__name__}.fit() does not use these arguments, so they were ignored: {sorted(kwargs)}",
+                stacklevel=3,
+            )
+
     def summary(self, verbose=False, actual=None, dataset=None):
         """
         Calculate the performance of a model and return a dataframe of results. Computes performance across all, observed, and missing datasets. Scores using rmse, mse, mae, and correlation. Computes scores across all subjects (i.e. ignoring the fact that ratings are clustered by subject) and the mean performance for each metric after calculating per-subject performance.
@@ -690,6 +698,36 @@ class BaseNMF(Base):
             observed = self.data[self.mask]
             lo, hi = observed.min().min(), observed.max().max()
         return np.clip(predictions, lo, hi)
+
+    @staticmethod
+    def _check_n_factors(n_factors, n_users, n_items):
+        """Validate the number of factors passed to `.fit()`. None (use the model's default) is always allowed.
+
+        More factors than the smaller of the number of users and items cannot improve the fit, since that many already reproduce any users x items matrix exactly.
+        """
+        if n_factors is None:
+            return
+        if (
+            isinstance(n_factors, bool)
+            or not isinstance(n_factors, (int, np.integer))
+            or n_factors < 1
+            or n_factors > min(n_users, n_items)
+        ):
+            raise TypeError(
+                f"n_factors must be a positive integer no larger than the smaller of the number of users and items ({min(n_users, n_items)}), got {n_factors!r}"
+            )
+
+    def _training_range(self):
+        """Range (max - min) of the raw observed (training) ratings, used to normalize the training error.
+
+        This deliberately ignores held-out ratings, unlike `self.data_range` which spans all of the data. The normalized error decides when training stops, so computing it from all of the data would let the held-out ratings influence the fit. Falls back to 1 when every observed rating is the same.
+
+        Returns:
+            float: range of the observed ratings
+        """
+        observed = self.data[self.mask]
+        value_range = float(observed.max().max() - observed.min().min())
+        return value_range if value_range > 0 else 1.0
 
     def plot_learning(self, save=False):
         """

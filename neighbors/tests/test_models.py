@@ -8,6 +8,8 @@ For running tests in parallel `pip install pytest-xdist` and for nicer testing o
 Then you can run pytest locally using `pytest -rs -n auto`, to see skip messages at the end of the test session and visually confirm that only intended skipped tests are being skipped. To aid in this, all pytest.skip() messages end with 'OK' for intentionally skipped tests.
 """
 
+import warnings
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -28,6 +30,8 @@ from neighbors import (
 def verify_fit(fit_kwargs):
     """Helper function to test fit call"""
     model = fit_kwargs.pop("model")
+    # n_mask_items is a fixture that configures the model itself, not an argument to .fit()
+    fit_kwargs.pop("n_mask_items", None)
     model.fit(**fit_kwargs)
     assert model.is_fit
     assert model.predictions is not None
@@ -315,6 +319,49 @@ def test_nmf_mult_ignores_missing_entries(simulate_wide_data):
     assert model.score(metric="rmse", dataset="observed", by_user=False) < heldout_rmse
 
 
+def test_nmf_mult_input_handling():
+    """Inputs the multiplicative updates cannot handle are rejected, and other numeric types are accepted"""
+    data = pd.DataFrame([[1.0, np.nan], [2.0, 3.0]])
+
+    def fit(frame, **kwargs):
+        model = NNMF_mult(frame, random_state=0, verbose=False)
+        model.fit(n_factors=1, **kwargs)
+        return model
+
+    assert np.allclose(
+        fit(data.astype(np.float32)).predictions, fit(data).predictions, atol=1e-4
+    )
+    with pytest.raises(ValueError, match="no observed ratings"):
+        fit(pd.DataFrame([[np.nan]]))
+    with pytest.raises(ValueError, match="n_iterations"):
+        fit(data, n_iterations=0)
+    with pytest.raises(ValueError, match="eps"):
+        fit(data, eps=0.0)
+    with pytest.raises(ValueError, match="non-negative"):
+        fit(pd.DataFrame([[-1.0, np.nan], [2.0, 3.0]]))
+
+
+def test_nmf_mult_unrated_users_and_items():
+    """Users and items with no training ratings get the average trained factors instead of factors of zero"""
+    rng = np.random.RandomState(0)
+    signal = np.abs(rng.normal(size=(12, 2))) @ np.abs(rng.normal(size=(2, 9)))
+    data = pd.DataFrame(10 * signal + 5)
+    mask = pd.DataFrame(rng.rand(12, 9) < 0.7)
+    mask.iloc[3, :] = False
+    mask.iloc[:, [2, 5]] = False
+    rated_users = mask.any(axis=1).to_numpy()
+    rated_items = mask.any(axis=0).to_numpy()
+
+    model = NNMF_mult(data, mask=mask, random_state=0, verbose=False)
+    model.fit(n_factors=3, n_iterations=200)
+    assert np.allclose(model.W[3], model.W[rated_users].mean(axis=0))
+    assert np.allclose(model.H[:, [2, 5]].T, model.H[:, rated_items].mean(axis=1))
+    # Their predictions are no longer pinned to the lowest observed rating
+    lowest = data[mask].min().min()
+    assert model.predictions.iloc[3].min() > lowest
+    assert model.predictions[[2, 5]].min().min() > lowest
+
+
 def test_nmf_predictions_clipped_to_observed_range(simulate_wide_data):
     """By default NNMF predictions are clipped to the observed rating range, since unconstrained bias terms can otherwise push predictions outside it (issue #47)"""
     for cls in [NNMF_mult, NNMF_sgd]:
@@ -395,6 +442,375 @@ def test_nmf_sgd_nan_divergence(simulate_wide_data):
     model.fit(n_iterations=100, learning_rate=100)
     assert model.error_is_nan is True
     assert model.converged is False
+    # Only iterations that completed are kept in the error history
+    assert len(model.error_history) == model._n_iter
+    assert np.isfinite(model.error_history).all()
+
+
+def test_nmf_sgd_late_divergence():
+    """Factors that overflow on the final update, after the last error was checked, should still be flagged"""
+    # One user, two ratings, one pass. The second rating is so much larger than the first that its update overflows, and there is no later rating whose error would reveal it
+    data = pd.DataFrame([[1e150, 1e300, np.nan]])
+    model = NNMF_sgd(data, random_state=0, verbose=False)
+    model.fit(learning_rate=1.0, n_iterations=1, n_factors=1, use_bias=False)
+    assert not np.isfinite(model.item_vecs).all()
+    assert model.error_is_nan is True
+    assert model.converged is False
+
+
+def test_nmf_sgd_fit_validation(simulate_wide_data):
+    """Arguments that would leave the model untrained are rejected"""
+    model = NNMF_sgd(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    with pytest.raises(ValueError, match="n_iterations"):
+        model.fit(n_iterations=0)
+    for bad in [0, -1, 2.0, True]:
+        with pytest.raises(TypeError, match="n_factors"):
+            model.fit(n_factors=bad)
+    for bad in [0, 1.5]:
+        with pytest.raises(ValueError, match="patience"):
+            model.fit(patience=bad)
+    for bad in [0, 1, -0.1]:
+        with pytest.raises(ValueError, match="validation_fraction"):
+            model.fit(validation_fraction=bad)
+
+
+@pytest.mark.parametrize("algorithm", [NNMF_mult, NNMF_sgd, BPMF])
+def test_n_factors_limited_by_smaller_dimension(algorithm):
+    """More factors than the smaller of the number of users and items is rejected, whichever dimension is smaller"""
+    rng = np.random.RandomState(0)
+    wide = pd.DataFrame(rng.rand(6, 15) * 10)
+    for data in [wide, wide.T]:
+        model = algorithm(data, n_mask_items=0.3, random_state=0, verbose=False)
+        with pytest.raises(TypeError, match="n_factors"):
+            model.fit(n_factors=7)
+        model.fit(n_factors=6)
+        assert model.n_factors == 6
+
+
+@pytest.mark.parametrize("algorithm", [Mean, KNN, NNMF_mult, NNMF_sgd, BPMF])
+def test_fit_warns_about_unused_arguments(algorithm, simulate_wide_data):
+    """A misspelled or unsupported fit argument is reported instead of silently ignored"""
+    model = algorithm(simulate_wide_data, n_mask_items=0.5, random_state=0)
+    with pytest.warns(UserWarning, match="max_iterations"):
+        model.fit(max_iterations=10)
+    # Nothing is reported when every argument is used
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        model.fit()
+
+
+def test_nmf_sgd_update_rule():
+    """One update moves both factors using the values from before the update, and the global bias is the mean of the observed ratings"""
+    # Item 0 has one rating and item 1 has three, so the mean of item means (2.5) differs from the mean of ratings (3.25)
+    data = pd.DataFrame([[1.0, 4.0], [np.nan, 4.0], [np.nan, 4.0]])
+    model = NNMF_sgd(data, random_state=0, verbose=False)
+    model.fit(n_factors=1, n_iterations=1)
+    assert np.isclose(model.global_bias, 3.25)
+
+    # A single rating, no biases: starting from user factor p and item factor q the error is e = r - p * q, and both factors move by learning_rate * e times the *other's starting value*
+    single = pd.DataFrame([[2.0, np.nan]])
+    lr = 0.1
+    init = np.random.RandomState(0)
+    p = np.abs(init.normal(scale=1.0, size=(1, 1)))[0, 0]
+    q = np.abs(init.normal(scale=1.0, size=(1, 2)))[0, 0]
+    model = NNMF_sgd(single, random_state=0, verbose=False)
+    model.fit(n_factors=1, n_iterations=1, learning_rate=lr, use_bias=False)
+    e = 2.0 - p * q
+    assert np.isclose(model.user_vecs[0, 0], p + lr * e * q)
+    assert np.isclose(model.item_vecs[0, 0], q + lr * e * p)
+
+
+def test_nmf_sgd_nonnegative_factors(simulate_wide_data):
+    """Factors are never negative, including without the end-of-pass clipping older versions relied on"""
+    model = NNMF_sgd(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    for n_iterations in [1, 7]:
+        model.fit(n_factors=10, n_iterations=n_iterations)
+        assert model.user_vecs.min() >= 0 and model.item_vecs.min() >= 0
+
+
+def test_nmf_training_range_excludes_held_out():
+    """Held-out ratings must not influence the fit, including through the normalization of the training error"""
+    rng = np.random.RandomState(0)
+    data = pd.DataFrame(rng.rand(20, 30) * 10)
+    mask = pd.DataFrame(rng.rand(20, 30) < 0.6)
+    extreme = data.copy()
+    extreme.iloc[~mask.to_numpy()] = 1e7
+    for cls in [NNMF_mult, NNMF_sgd]:
+        a = cls(data, mask=mask, random_state=0, verbose=False)
+        a.fit(n_factors=5, n_iterations=200)
+        b = cls(extreme, mask=mask, random_state=0, verbose=False)
+        b.fit(n_factors=5, n_iterations=200)
+        assert a._n_iter == b._n_iter
+        assert a.predictions.equals(b.predictions)
+
+
+def test_smooth_time_second_order():
+    """Second-order smoothing penalizes curvature, so it leaves straight lines alone where first-order smoothing flattens them"""
+    from neighbors._fit import smooth_time
+
+    rng = np.random.RandomState(0)
+    strength = 2.5
+    for n_times in [3, 4, 40]:
+        old = rng.normal(size=(n_times, 3))
+        new = old.copy()
+        smooth_time(new, strength, 2)
+        diffs = np.diff(np.eye(n_times), n=2, axis=0)
+        assert np.allclose((np.eye(n_times) + strength * diffs.T @ diffs) @ new, old)
+
+    line = np.linspace(0, 5, 40)[:, np.newaxis] * np.array([[1.0, -2.0]])
+    kept = line.copy()
+    smooth_time(kept, 100.0, 2)
+    assert np.allclose(kept, line)
+    flattened = line.copy()
+    smooth_time(flattened, 100.0, 1)
+    assert (np.ptp(flattened, axis=0) < 0.75 * np.ptp(line, axis=0)).all()
+
+    # Too few time-points to take a second difference
+    pair = line[:2].copy()
+    smooth_time(pair, strength, 2)
+    assert np.array_equal(pair, line[:2])
+
+
+def test_smooth_time():
+    """The smoothing step solves (I + strength * L) new = old, keeps non-negative values non-negative and preserves each column's mean"""
+    from neighbors._fit import smooth_time
+
+    rng = np.random.RandomState(0)
+    n_times, strength = 40, 2.5
+    old = np.abs(rng.normal(size=(n_times, 3)))
+    new = old.copy()
+    smooth_time(new, strength)
+    diffs = np.diff(np.eye(n_times), axis=0)
+    assert np.allclose((np.eye(n_times) + strength * diffs.T @ diffs) @ new, old)
+    assert new.min() >= 0
+    assert np.allclose(new.mean(axis=0), old.mean(axis=0))
+    assert np.abs(np.diff(new, axis=0)).sum() < np.abs(np.diff(old, axis=0)).sum()
+    # No smoothing leaves values alone, and a single time-point has nothing to smooth toward
+    unchanged = old.copy()
+    smooth_time(unchanged, 0.0)
+    assert np.allclose(unchanged, old)
+    single = old[:1].copy()
+    smooth_time(single, strength)
+    assert np.array_equal(single, old[:1])
+
+
+def test_nmf_sgd_temporal_reg():
+    """A temporal penalty should improve held-out predictions of smooth, sparsely sampled time-series, and fill in time-points nobody rated"""
+    rng = np.random.RandomState(0)
+    n_users, n_times = 15, 200
+    time = np.linspace(0, 4 * np.pi, n_times)
+    courses = np.stack([np.sin(time) + 1, np.cos(time / 2) + 1, time / time.max()])
+    signal = np.abs(rng.normal(size=(n_users, 3))) @ courses
+    data = pd.DataFrame(100 * signal / signal.max() + rng.normal(size=signal.shape))
+    mask = pd.DataFrame(rng.rand(n_users, n_times) < 0.1)
+    unrated = ~mask.any(axis=0).to_numpy()
+    assert unrated.any()
+
+    scores, models = {}, {}
+    for temporal_reg in [0.0, 1000.0]:
+        for use_bias in [True, False]:
+            model = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+            model.fit(
+                n_factors=5,
+                n_iterations=300,
+                tol=0,
+                temporal_reg=temporal_reg,
+                use_bias=use_bias,
+            )
+            assert model.error_is_nan is False
+            assert model.user_vecs.min() >= 0 and model.item_vecs.min() >= 0
+            scores[temporal_reg, use_bias] = model.score(by_user=False)
+            models[temporal_reg, use_bias] = model
+    for use_bias in [True, False]:
+        assert scores[1000.0, use_bias] < 0.75 * scores[0.0, use_bias]
+
+    # Without the penalty the per-rating updates never reach unrated time-points, so they all share the average factors; with it they are interpolated from their neighbours and differ from one another
+    plain, smooth = models[0.0, False], models[1000.0, False]
+    assert np.allclose(np.ptp(plain.item_vecs[:, unrated], axis=1), 0)
+    assert np.ptp(smooth.item_vecs[:, unrated], axis=1).max() > 1
+    jumps = np.abs(np.diff(smooth.predictions.to_numpy(), axis=1)).mean()
+    assert jumps < np.abs(np.diff(plain.predictions.to_numpy(), axis=1)).mean()
+
+    # Penalizing curvature instead also helps, and the factors stay non-negative even though that smoothing can overshoot
+    second = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+    second.fit(
+        n_factors=5, n_iterations=300, tol=0, temporal_reg=1000.0, temporal_order=2
+    )
+    assert second.temporal_order == 2
+    assert second.error_is_nan is False
+    assert second.user_vecs.min() >= 0 and second.item_vecs.min() >= 0
+    assert second.score(by_user=False) < 0.75 * scores[0.0, True]
+    assert not second.predictions.equals(models[1000.0, True].predictions)
+    for bad in [0, 3, 1.5]:
+        with pytest.raises(ValueError, match="temporal_order"):
+            model.fit(temporal_order=bad)
+
+    # Default is no penalty
+    model = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+    model.fit(n_factors=5, n_iterations=5)
+    assert model.temporal_reg == 0
+    for bad in [-1.0, np.nan, np.inf]:
+        with pytest.raises(ValueError, match="temporal_reg"):
+            model.fit(temporal_reg=bad)
+
+
+def test_nmf_sgd_convergence_statistic(simulate_wide_data):
+    """The tracked error is the training error of the model as it stands after each pass, and training stops once it has stopped changing for `patience` passes in a row"""
+    model = NNMF_sgd(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    model.fit(n_factors=5, n_iterations=40, tol=0, clip_predictions=False)
+    train = model.masked_data.to_numpy()
+    observed = ~np.isnan(train)
+    rmse = np.sqrt(np.mean((model.predictions.to_numpy() - train)[observed] ** 2))
+    data_range = train[observed].max() - train[observed].min()
+    assert len(model.error_history) == 40
+    assert np.isclose(model.error_history[-1], rmse / data_range)
+    assert np.isclose(model._norm_rmse, rmse / data_range)
+    assert model.converged is False
+
+    # A tolerance every pass meets stops training after exactly `patience` passes
+    for patience in [1, 3, 7]:
+        model.fit(n_factors=5, n_iterations=40, tol=np.inf, patience=patience)
+        assert model.converged is True
+        assert len(model.error_history) == patience
+
+
+def test_nmf_sgd_early_stopping():
+    """Holding out some training ratings finds the pass at which held-out error is lowest, which stops an over-parameterized model from fitting noise"""
+    rng = np.random.RandomState(0)
+    n_users, n_items = 40, 60
+    signal = np.abs(rng.normal(size=(n_users, 2))) @ np.abs(
+        rng.normal(size=(2, n_items))
+    )
+    data = pd.DataFrame(signal + rng.normal(scale=0.5, size=signal.shape))
+    mask = pd.DataFrame(rng.rand(n_users, n_items) < 0.3)
+    fit_kwargs = dict(n_factors=30, n_iterations=2000, learning_rate=0.01)
+
+    plain = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+    plain.fit(**fit_kwargs)
+    assert plain.validation_history is None and plain.best_iteration is None
+
+    model = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+    model.fit(validation_fraction=0.2, patience=10, **fit_kwargs)
+    assert model.error_is_nan is False and model.converged is True
+    # Tracking stopped once held-out error had been more than 2% above its lowest for `patience` passes in a row
+    history = model.validation_history
+    worse = history > history.min() * 1.02
+    assert len(history) < 2000
+    assert worse[-10:].all() and not worse[-11]
+    # `best_iteration` is the last pass at which held-out error was still within 2% of its lowest
+    assert model.best_iteration == np.flatnonzero(~worse)[-1] + 1
+    assert np.argmin(history) + 1 <= model.best_iteration < len(history)
+    # The final model was trained on all of the training ratings for that many passes
+    assert len(model.error_history) == model.best_iteration
+    assert model.score(by_user=False) < plain.score(by_user=False)
+
+    # Same seed, same fit; and the held-out ratings never include ratings hidden by the mask
+    again = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+    again.fit(validation_fraction=0.2, patience=10, **fit_kwargs)
+    assert again.predictions.equals(model.predictions)
+    changed = data.copy()
+    changed[~mask] = 1e6
+    other = NNMF_sgd(changed, mask=mask, random_state=0, verbose=False)
+    other.fit(validation_fraction=0.2, patience=10, **fit_kwargs)
+    assert other.best_iteration == model.best_iteration
+    assert np.allclose(other.user_vecs, model.user_vecs)
+
+    # Held-out error that never gets worse does not stop training: here it is flat to within rounding once the fit has converged, and the refit then trains for as long as the first stage did
+    exact = pd.DataFrame(signal)
+    flat = NNMF_sgd(exact, mask=mask, random_state=0, verbose=False)
+    flat.fit(
+        n_factors=2,
+        n_iterations=300,
+        learning_rate=0.01,
+        validation_fraction=0.2,
+        tol=0,
+    )
+    assert len(flat.validation_history) == 300
+    assert flat.best_iteration > 150
+
+    # Works together with dilation and the temporal penalty
+    for extra in [{"dilate_by_nsamples": 3}, {"temporal_reg": 10.0}]:
+        combo = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+        combo.fit(validation_fraction=0.2, **fit_kwargs, **extra)
+        assert combo.error_is_nan is False
+        assert combo.best_iteration >= 1
+
+    # A diverging fit is still reported as one
+    bad = NNMF_sgd(data * 1e3, mask=mask, random_state=0, verbose=False)
+    bad.fit(n_factors=30, n_iterations=50, learning_rate=1.0, validation_fraction=0.2)
+    assert bad.error_is_nan is True and bad.converged is False
+
+
+def test_nmf_sgd_unrated_users_and_items():
+    """Users and items with no training ratings are given the average trained factors instead of keeping their random starting values"""
+    rng = np.random.RandomState(0)
+    signal = np.abs(rng.normal(size=(12, 2))) @ np.abs(rng.normal(size=(2, 9)))
+    data = pd.DataFrame(10 * signal)
+    mask = pd.DataFrame(rng.rand(12, 9) < 0.7)
+    mask.iloc[3, :] = False
+    mask.iloc[:, [2, 5]] = False
+    rated_users = mask.any(axis=1).to_numpy()
+    rated_items = mask.any(axis=0).to_numpy()
+    assert rated_users.sum() == 11 and rated_items.sum() == 7
+
+    for use_bias in [True, False]:
+        model = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+        model.fit(n_factors=3, n_iterations=200, use_bias=use_bias)
+        assert np.allclose(
+            model.user_vecs[3], model.user_vecs[rated_users].mean(axis=0)
+        )
+        for item in [2, 5]:
+            assert np.allclose(
+                model.item_vecs[:, item], model.item_vecs[:, rated_items].mean(axis=1)
+            )
+        assert model.user_bias[3] == 0 and not model.item_bias[[2, 5]].any()
+    # Without biases the unrated user is predicted from the factors alone, so those predictions are not all near zero
+    assert model.predictions.iloc[3].min() > 1
+
+
+def test_nmf_sgd_mask_label_order():
+    """A mask whose rows are in a different order to the data's is aligned by label, like every other model"""
+    rng = np.random.RandomState(1)
+    data = pd.DataFrame(rng.rand(6, 5) * 10)
+    mask = pd.DataFrame(rng.rand(6, 5) < 0.6)
+    a = NNMF_sgd(data, mask=mask, random_state=0, verbose=False)
+    a.fit(n_factors=2, n_iterations=50)
+    b = NNMF_sgd(data, mask=mask.iloc[::-1], random_state=0, verbose=False)
+    b.fit(n_factors=2, n_iterations=50)
+    assert b.error_is_nan is False
+    assert a.predictions.equals(b.predictions)
+
+
+def test_nmf_sgd_no_bias(simulate_wide_data):
+    """Without biases predictions come from the non-negative factors alone"""
+    model = NNMF_sgd(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    model.fit(n_factors=10, n_iterations=100, use_bias=False, clip_predictions=False)
+    assert model.use_bias is False
+    assert model.global_bias == 0
+    assert not model.user_bias.any()
+    assert not model.item_bias.any()
+    assert model.user_vecs.min() >= 0 and model.item_vecs.min() >= 0
+    assert np.allclose(model.predictions.to_numpy(), model.user_vecs @ model.item_vecs)
+    assert model.predictions.min().min() >= 0
+    # Bias regularization has nothing to act on
+    other = NNMF_sgd(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    other.fit(
+        n_factors=10,
+        n_iterations=100,
+        use_bias=False,
+        clip_predictions=False,
+        user_bias_reg=0.5,
+        item_bias_reg=0.5,
+    )
+    assert other.predictions.equals(model.predictions)
+
+    # Biases are used by default and change the fit
+    biased = NNMF_sgd(simulate_wide_data, n_mask_items=0.5, random_state=2)
+    biased.fit(n_factors=10, n_iterations=100, clip_predictions=False)
+    assert biased.use_bias is True
+    assert biased.global_bias != 0
+    assert biased.user_bias.any() and biased.item_bias.any()
+    assert not biased.predictions.equals(model.predictions)
 
 
 def test_nmf_sgd(model, dilate_by_nsamples, n_mask_items, n_factors, n_iterations):

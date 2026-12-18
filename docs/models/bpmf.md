@@ -177,7 +177,7 @@ model.user_noise_std         # one value per user, on the rating scale
 
 ### Time-series data: a temporal prior
 
-When the items are consecutive time-points, such as continuous ratings of a film, neighbouring columns are not exchangeable. The other models handle this by [dilating](../examples/timeseries-data.ipynb) the observed ratings. `BPMF` can instead replace the prior on the item vectors with a random walk over time, in the spirit of the dynamic factor models of [Xiong et al. (2010)](#references) and [Chen & Sun (2021)](#references):
+When the items are consecutive time-points, such as continuous ratings of a film, neighbouring columns are not exchangeable. The other models handle this by [dilating](../examples/timeseries-data.ipynb) the observed ratings, and `NNMF_sgd` also offers a [temporal penalty](nnmf_sgd.md#time-series-data-a-temporal-penalty) whose strength has to be chosen. `BPMF` can instead replace the prior on the item vectors with a random walk over time, in the spirit of the dynamic factor models of [Xiong et al. (2010)](#references) and [Chen & Sun (2021)](#references):
 
 $$
 \begin{aligned}

@@ -10,8 +10,118 @@ from scipy.stats import wishart
 
 
 @nb.njit(cache=True, nogil=True)
+def temporal_cholesky(n_times, strength, order):
+    """Cholesky factor of `I + strength * D'D`, where D takes differences of the given order between neighbouring time-points.
+
+    The matrix is banded, with `order` off-diagonals on each side, because a time-point is only tied to its `order` nearest neighbours. So is its Cholesky factor, which is returned in lower banded storage: `band[k, t]` holds the entry in row `t + k`, column `t`. Factorizing costs time proportional to the number of time-points, and the factor can be reused for every `smooth_time_solve` with the same strength.
+
+    Args:
+        n_times (int): number of time-points
+        strength (float): how strongly to penalize differences
+        order (int): 1 penalizes changes between neighbouring time-points, 2 penalizes changes in the rate of change
+
+    Returns:
+        np.ndarray: (order + 1) x n_times lower banded Cholesky factor
+    """
+
+    stencil = np.array([-1.0, 1.0]) if order == 1 else np.array([1.0, -2.0, 1.0])
+    band = np.zeros((order + 1, n_times))
+    band[0, :] = 1.0
+    # Each difference contributes the outer product of its stencil to the rows and columns of the time-points it spans
+    for first in range(n_times - order):
+        for a in range(order + 1):
+            for b in range(a + 1):
+                band[a - b, first + b] += strength * stencil[a] * stencil[b]
+
+    # Banded Cholesky, in place, one column at a time
+    for col in range(n_times):
+        diag = band[0, col]
+        for k in range(1, order + 1):
+            if col - k >= 0:
+                diag -= band[k, col - k] ** 2
+        diag = np.sqrt(diag)
+        band[0, col] = diag
+        for below in range(1, order + 1):
+            if col + below < n_times:
+                value = band[below, col]
+                for k in range(1, order - below + 1):
+                    if col - k >= 0:
+                        value -= band[below + k, col - k] * band[k, col - k]
+                band[below, col] = value / diag
+    return band
+
+
+@nb.njit(cache=True, nogil=True)
+def smooth_time_solve(values, chol):
+    """Solve `(I + strength * D'D) new = values` for each column of `values`, in place, given the factor from `temporal_cholesky`. One forward and one backward sweep over time per column."""
+
+    n_times, n_cols = values.shape
+    order = chol.shape[0] - 1
+    for col in range(n_cols):
+        for t in range(n_times):
+            value = values[t, col]
+            for k in range(1, order + 1):
+                if t - k >= 0:
+                    value -= chol[k, t - k] * values[t - k, col]
+            values[t, col] = value / chol[0, t]
+        for t in range(n_times - 1, -1, -1):
+            value = values[t, col]
+            for k in range(1, order + 1):
+                if t + k < n_times:
+                    value -= chol[k, t] * values[t + k, col]
+            values[t, col] = value / chol[0, t]
+
+
+@nb.njit(cache=True, nogil=True)
+def smooth_time(values, strength, order=1):
+    """Smooth each column of `values` along its rows, in place, treating the rows as equally spaced time-points.
+
+    This is the exact minimizer of `||new - values||^2 + strength * ||D new||^2`, where D takes differences between neighbouring time-points: the closest trajectory to the current one once those differences are penalized. In optimization terms it is the proximal step for that penalty. Unlike a gradient step on the penalty it is stable for any `strength`.
+
+    With `order=1` the penalty is on changes from one time-point to the next, which pulls trajectories toward being flat. Every new value is then a weighted average (with non-negative weights) of the old ones, so a non-negative trajectory stays non-negative. With `order=2` the penalty is on changes in the rate of change, which pulls trajectories toward straight lines instead and leaves trends alone. That solution can overshoot, so it does not preserve non-negativity.
+
+    Args:
+        values (np.ndarray): time-points x columns array, modified in place
+        strength (float): how strongly to penalize differences
+        order (int): order of the differences that are penalized, 1 or 2
+    """
+
+    n_times = values.shape[0]
+    if n_times <= order or strength <= 0:
+        return
+    smooth_time_solve(values, temporal_cholesky(n_times, strength, order))
+
+
+@nb.njit(cache=True, nogil=True)
+def _sgd_rmse(
+    ratings,
+    row_indices,
+    col_indices,
+    global_bias,
+    user_bias,
+    user_vecs,
+    item_bias,
+    item_vecs,
+):
+    """Root mean squared error of the current parameters over the given ratings"""
+
+    n_factors = user_vecs.shape[1]
+    total = 0.0
+    for idx in range(len(ratings)):
+        u = row_indices[idx]
+        i = col_indices[idx]
+        prediction = global_bias + user_bias[u] + item_bias[i]
+        for f in range(n_factors):
+            prediction += user_vecs[u, f] * item_vecs[i, f]
+        total += (ratings[idx] - prediction) ** 2
+    return np.sqrt(total / len(ratings))
+
+
+@nb.njit(cache=True, nogil=True)
 def sgd(
-    data,
+    ratings,
+    row_indices,
+    col_indices,
     seed,
     global_bias,
     data_range,
@@ -25,25 +135,52 @@ def sgd(
     item_bias_reg,
     item_fact_reg,
     n_iterations,
-    row_indices,
-    col_indices,
     learning_rate,
+    use_bias,
+    temporal_reg,
+    temporal_order,
+    patience,
+    val_tol,
+    val_ratings,
+    val_row_indices,
+    val_col_indices,
     verbose,
 ):
-    """SGD Update. This implementation is nearly identitical the the SVD implementation used by Simon Funk in the Netflix challenge and implemented in Surprise with a few small differences. We currently only support a single learning rate for all parameters (Surprise supports independent learning rates, but doesn't use them by default), we don't train in batched epochs but rather over *all* training data in each iteration, and we force user and item factor values to be >=0 after each pass over the training data."""
+    """SGD Update. This implementation is nearly identitical the the SVD implementation used by Simon Funk in the Netflix challenge and implemented in Surprise with a few small differences. We currently only support a single learning rate for all parameters (Surprise supports independent learning rates, but doesn't use them by default), we don't train in batched epochs but rather over *all* training data in each iteration, and we force user and item factor values to be >=0 after every update (projected SGD), so the factors are non-negative throughout training and not just at the end of it.
 
+    The training data are passed as three aligned 1d arrays, one element per observed rating: `ratings[n]` is the rating at `[row_indices[n], col_indices[n]]`. `user_vecs` is users x factors and `item_vecs` is items x factors, i.e. both hold one contiguous row per user/item. Every update reads and writes one user's and one item's factors, so this layout keeps each update within two contiguous stretches of memory. The factor updates are written as explicit loops rather than array expressions because numba allocates a temporary array for every array sub-expression, which costs more than the arithmetic when it happens once per rating.
+
+    `user_bias`, `user_vecs`, `item_bias` and `item_vecs` are updated in place. With `use_bias=False` the bias terms are never updated, so they stay at whatever was passed in (zeros for a model without biases).
+
+    With `temporal_reg > 0` the items are treated as equally spaced time-points and the loss gains a penalty of `temporal_reg / 2` times the squared differences (of order `temporal_order`) between neighbouring time-points' item vectors, and the same for the item biases. It is applied once per pass over the training data by `smooth_time_solve`, to every time-point at once. That matters for time-points with no ratings at all: the per-rating updates never touch them, so this is the only thing that moves their factors, and it sets them by interpolating between their neighbours.
+
+    Stopping. After every pass the training error is recomputed from the parameters as they stand at the end of the pass (the errors seen *during* a pass each come from a different set of parameters, so their average does not describe any one model). Training stops when that error has changed by less than `tol` on `patience` passes in a row. If validation ratings are given (`val_ratings` not empty) their error is tracked too and returned as `val_history`, and training also stops once it has been more than a fraction `val_tol` above its lowest value on `patience` passes in a row.
+    """
+
+    n_ratings = len(ratings)
+    n_val = len(val_ratings)
+    n_factors = user_vecs.shape[1]
+    n_items = item_vecs.shape[0]
     error_history = np.zeros(n_iterations)
+    val_history = np.zeros(n_iterations if n_val > 0 else 0)
     converged = False
-    last_e = 0
-    e = 0
+    last_e = 0.0
+    e = 0.0
     error_is_nan = False
     norm_rmse = np.inf
     delta = np.inf
+    this_iter = 0
+    n_small_changes = 0
+    best_val = np.inf
+    n_worse = 0
+    smoothing = temporal_reg > 0 and n_items > temporal_order
+    chol = temporal_cholesky(
+        n_items if smoothing else 1, learning_rate * temporal_reg, temporal_order
+    )
     np.random.seed(seed)
     for this_iter in range(n_iterations):
         # Generate shuffled order to loop over training data
-        # Recall that row_indices and col_indices need to be looped over simultaneously to properly index each training value at [row, col]
-        training_indices = np.arange(len(row_indices))
+        training_indices = np.arange(n_ratings)
         np.random.shuffle(training_indices)
 
         if verbose and this_iter > 0 and this_iter % 10 == 0:
@@ -62,64 +199,123 @@ def sgd(
 
         # Loop over every data point in the training set, make a prediction, calculate error, and update biases and vectors
         # Very similar to Surprise's SVD implementation: https://github.com/NicolasHug/Surprise/blob/master/surprise/prediction_algorithms/matrix_factorization.pyx#L159
-        # Because we're iterating an user-item combo at a time, track total error
-        total_error = 0
         for idx in training_indices:
             u = row_indices[idx]
             i = col_indices[idx]
 
             prediction = global_bias + user_bias[u] + item_bias[i]
-            prediction += user_vecs[u, :] @ item_vecs[:, i]
+            for f in range(n_factors):
+                prediction += user_vecs[u, f] * item_vecs[i, f]
 
-            # Use changes in e to determine tolerance
-            e = data[u, i] - prediction  # error
-            # Check if predictions have exploded resulting in NaN errors
+            e = ratings[idx] - prediction  # error
+            # Check if predictions have exploded resulting in NaN or infinite errors
             # and prevent propagation but breaking early
-            if np.isnan(e):
+            if not np.isfinite(e):
                 error_is_nan = True
                 break
 
             # Update biases
-            user_bias[u] += learning_rate * (e - user_bias_reg * user_bias[u])
-            item_bias[i] += learning_rate * (e - item_bias_reg * item_bias[i])
+            if use_bias:
+                user_bias[u] += learning_rate * (e - user_bias_reg * user_bias[u])
+                item_bias[i] += learning_rate * (e - item_bias_reg * item_bias[i])
 
-            # Update latent factors
-            user_vecs[u, :] += learning_rate * (
-                e * item_vecs[:, i] - user_fact_reg * user_vecs[u, :]
-            )
-            item_vecs[:, i] += learning_rate * (
-                e * user_vecs[u, :] - item_fact_reg * item_vecs[:, i]
-            )
+            # Update latent factors. Both gradients are evaluated at the factor values from before this update, as in Funk SVD and Surprise: https://github.com/NicolasHug/Surprise/blob/master/surprise/prediction_algorithms/matrix_factorization.pyx#L220
+            # Then force non-negativity by projecting each updated value back to >= 0. The comparisons are written so that NaNs are left alone and surface in the error check above
+            for f in range(n_factors):
+                user_fact = user_vecs[u, f]
+                item_fact = item_vecs[i, f]
+                new_user_fact = user_fact + learning_rate * (
+                    e * item_fact - user_fact_reg * user_fact
+                )
+                new_item_fact = item_fact + learning_rate * (
+                    e * user_fact - item_fact_reg * item_fact
+                )
+                if new_user_fact < 0:
+                    new_user_fact = 0.0
+                if new_item_fact < 0:
+                    new_item_fact = 0.0
+                user_vecs[u, f] = new_user_fact
+                item_vecs[i, f] = new_item_fact
 
-            # Keep track of total squared error
-            total_error += np.power(e, 2)
+        # Pull neighbouring time-points' factors (and biases) toward each other
+        if smoothing and not error_is_nan:
+            smooth_time_solve(item_vecs, chol)
+            # Only first-order smoothing is guaranteed to keep factors non-negative
+            if temporal_order > 1:
+                for i in range(n_items):
+                    for f in range(n_factors):
+                        if item_vecs[i, f] < 0:
+                            item_vecs[i, f] = 0.0
+            if use_bias:
+                smooth_time_solve(item_bias.reshape(n_items, 1), chol)
+
+        # Training error of the parameters as they stand after this pass, normalized with respect to the range of the dataset
+        if not error_is_nan:
+            norm_rmse = (
+                _sgd_rmse(
+                    ratings,
+                    row_indices,
+                    col_indices,
+                    global_bias,
+                    user_bias,
+                    user_vecs,
+                    item_bias,
+                    item_vecs,
+                )
+                / data_range
+            )
+            error_is_nan = not np.isfinite(norm_rmse)
 
         # Check if error was nan
         if error_is_nan:
             converged = False
+            # Drop the entries for this and later iterations, which were never computed
+            error_history = error_history[:this_iter]
+            val_history = val_history[: min(this_iter, len(val_history))]
             break
-
-        # Force non-negativity. Surprise does this per-epoch via re-initialization. We do this per sweep over all training data, e.g. see: https://github.com/NicolasHug/Surprise/blob/master/surprise/prediction_algorithms/matrix_factorization.pyx#L671
-        user_vecs = np.maximum(user_vecs, 0)
-        item_vecs = np.maximum(item_vecs, 0)
-
-        # Normalize the current error with respect to the range of the dataset
-        rmse = np.sqrt(total_error / len(training_indices))
-        norm_rmse = rmse / data_range
         error_history[this_iter] = norm_rmse
 
-        # Compute the delta to see if we should stop iterating
-        delta = np.abs(np.abs(norm_rmse) - np.abs(last_e))
-        # If we've converged break out of iteration
+        stop = False
+        if n_val > 0:
+            val_error = (
+                _sgd_rmse(
+                    val_ratings,
+                    val_row_indices,
+                    val_col_indices,
+                    global_bias,
+                    user_bias,
+                    user_vecs,
+                    item_bias,
+                    item_vecs,
+                )
+                / data_range
+            )
+            val_history[this_iter] = val_error
+            if val_error < best_val:
+                best_val = val_error
+            # Stop on evidence of overfitting (validation error clearly above its best), not on a lack of improvement. The error after each pass jitters, so a slowly improving fit goes many passes without a new best
+            if val_error > best_val * (1.0 + val_tol):
+                n_worse += 1
+            else:
+                n_worse = 0
+            stop = n_worse >= patience
+
+        # Count how many passes in a row the training error has barely moved
+        delta = np.abs(norm_rmse - last_e)
         if delta < tol:
+            n_small_changes += 1
+        else:
+            n_small_changes = 0
+        last_e = norm_rmse
+        if n_small_changes >= patience or stop:
             converged = True
             error_history = error_history[: this_iter + 1]
+            val_history = val_history[: min(this_iter + 1, len(val_history))]
             break
-        # Otherwise update the error
-        last_e = norm_rmse
 
     return (
         error_history,
+        val_history,
         converged,
         error_is_nan,
         this_iter,
