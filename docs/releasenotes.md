@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## 0.4.0
 - `NNMF_sgd.fit()` accepts a new `use_bias` argument. With `use_bias=False` the mean rating and the per-user and per-item offsets are left out, so predictions are just the product of the non-negative factors: a plain non-negative matrix factorization trained with SGD ([#52](https://github.com/cosanlab/neighbors/issues/52)). The default `use_bias=True` keeps the bias terms
 - `NNMF_sgd.fit()` accepts a new `temporal_reg` argument for time-series data. It penalizes changes in the item factors (and item biases) between neighbouring time-points, as an alternative to `dilate_by_nsamples` that does not create extra training data and that also fills in time-points no user rated. The amount of smoothing is set by the value passed and is not learned; `BPMF(temporal_order=...)` remains the option that learns it. `temporal_order=2` penalizes changes in the rate of change instead, which keeps steady trends
 - `NNMF_sgd.fit()` accepts a new `validation_fraction` argument for early stopping. That share of the observed ratings is set aside to find how many iterations to train for before the model starts fitting noise, and the model is then refit on all of the observed ratings for that many iterations. The result is in `.best_iteration` and `.validation_history`. On the Jolly et al. (2022) picture ratings this lowered held-out error by 13% at the default settings. It is off by default
