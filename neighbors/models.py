@@ -52,6 +52,7 @@ class Mean(Base):
 
         # Call parent fit which acts as a guard for non-masked data
         super().fit()
+        self._warn_unused_fit_kwargs(kwargs)
 
         self.dilate_mask(n_samples=dilate_by_nsamples)
         self.mean = self.masked_data.mean(skipna=True, axis=axis)
@@ -123,6 +124,7 @@ class KNN(Base):
 
         # Call parent fit which acts as a guard for non-masked data
         super().fit()
+        self._warn_unused_fit_kwargs(kwargs)
 
         # If fit is being called more than once in a row with different k, but no other arguments are changing, reuse the last computed similarity matrix to save time. Otherwise re-calculate it
         if not skip_refit:
@@ -331,13 +333,17 @@ class NNMF_mult(BaseNMF):
 
         # Call parent fit which acts as a guard for non-masked data
         super().fit()
+        self._warn_unused_fit_kwargs(kwargs)
 
         n_users, n_items = self.data.shape
+        self._check_n_factors(n_factors, n_users, n_items)
 
-        if (
-            isinstance(n_factors, int) and (n_factors > n_items and n_factors > n_users)
-        ) or isinstance(n_factors, np.floating):
-            raise TypeError("n_factors must be an integer < number of items and users")
+        if not isinstance(n_iterations, (int, np.integer)) or n_iterations < 1:
+            raise ValueError("n_iterations must be an integer of at least 1")
+        if not np.isfinite(eps) or eps <= 0:
+            raise ValueError(
+                "eps must be a positive number; it keeps the updates from dividing by zero"
+            )
 
         if n_factors is None:
             n_factors = min([n_users, n_items])
@@ -359,7 +365,14 @@ class NNMF_mult(BaseNMF):
 
         # Binary mask of training entries (respects dilation) and fillna(0) which is equivalent to hadamard (element-wise) product with that mask
         M = (~self.masked_data.isnull()).to_numpy().astype(np.float64)
-        X = self.masked_data.fillna(0).to_numpy()
+        X = self.masked_data.fillna(0).to_numpy(dtype=np.float64)
+        if not M.any():
+            raise ValueError("There are no observed ratings to fit the model to")
+        # Each update multiplies a factor by a ratio whose numerator is a sum of ratings times factors. A negative rating can make that ratio negative, and with it the factors
+        if X.min() < 0:
+            raise ValueError(
+                "NNMF_mult requires non-negative ratings, because multiplicative updates only keep the factors non-negative when the data are. Shift the ratings to be >= 0 or use NNMF_sgd"
+            )
 
         # Run multiplicative updating
         # Silence numba warning until this issue gets fixed: https://github.com/numba/numba/issues/4585
@@ -376,6 +389,11 @@ class NNMF_mult(BaseNMF):
                 n_iterations,
                 verbose,
             )
+
+        # A user or item with no training ratings has a numerator of zero in its update, which sets its factors to exactly zero and its predictions to zero. Give it the average of the trained factors instead, which predicts what the average user (or item) would
+        for factors, rated in [(W, M.any(axis=1)), (H.T, M.any(axis=0))]:
+            if not rated.all() and rated.any():
+                factors[~rated] = factors[rated].mean(axis=0)
 
         # Save outputs to model
         self.W, self.H = W, H
@@ -424,6 +442,10 @@ class NNMF_sgd(BaseNMF):
 
     `random_state` controls both the initialization of the factor matrices and the order in which ratings are visited during training, so fits are reproducible given the same `random_state`
 
+    Training for too long fits noise in the observed ratings, especially with many factors and no regularization. `.fit(validation_fraction=...)` guards against this by setting aside some of the observed ratings and using them to decide how long to train.
+
+    Users and items with no observed ratings cannot be learned about. They are given the average of the other users' (or items') factors, so their predictions are those of an average user (or item).
+
     **Important Note**: model fitting can be highly sensitive to the regularization hyper-parameters passed to `.fit`. These hyper-parameters control the amount of regularization used when learning user and item factors and biases. By default *no regularization* is performed. For some combinations of hyper-parameters (e.g. large `user_fact_reg` and small `item_fact_reg`) latent vectors can blow up to infinity producing `NaNs` in model estimates. Model fitting will not fail in these cases so **caution** should be taken when making use of hyper-parameters.
 
     """
@@ -449,6 +471,9 @@ class NNMF_sgd(BaseNMF):
     def __repr__(self):
         return f"{super().__repr__()[:-1]}, n_factors={self.n_factors})"
 
+    # With early stopping, how far above its lowest value validation error has to be before it counts as worse
+    _validation_tol = 0.02
+
     def fit(
         self,
         n_factors=None,
@@ -465,6 +490,9 @@ class NNMF_sgd(BaseNMF):
         clip_range=None,
         use_bias=True,
         temporal_reg=0.0,
+        temporal_order=1,
+        validation_fraction=None,
+        patience=5,
         **kwargs,
     ):
         """
@@ -478,31 +506,36 @@ class NNMF_sgd(BaseNMF):
             user_bias_reg (float, optional): user bias regularization to apply. Ignored when `use_bias=False`. Defaults to 0.0.
             learning_rate (float, optional): how quickly to integrate errors during training. Defaults to 0.001.
             n_iterations (int, optional): total number of training iterations if convergence is not achieved. Defaults to 1000.
-            tol (float, optional): Convergence criteria. Model is considered converged if the change in error during training < tol. Defaults to 1e-6.
+            tol (float, optional): Convergence criteria. Model is considered converged once the training error has changed by less than tol from one iteration to the next on `patience` iterations in a row. Defaults to 1e-6.
             verbose (bool, optional): print information about training. Defaults to False.
             dilate_by_nsamples (int, optional): How many items to dilate by prior to training. Defaults to None.
             clip_predictions (bool, optional): clip predictions to the rating range, since the unconstrained bias terms can otherwise push predictions outside it (e.g. negative values despite all-positive ratings). This is the same approach the [Surprise](https://surpriselib.com/) package takes when making predictions. Defaults to True.
             clip_range (tuple, optional): explicit (min, max) bounds to clip to, e.g. the full rating scale. Defaults to None which uses the min and max of the observed (training) ratings.
             use_bias (bool, optional): include the mean rating and per-user and per-item offsets in the model. With False, `.global_bias`, `.user_bias` and `.item_bias` are all zero and predictions are just the product of the non-negative factors `user_vecs @ item_vecs`, i.e. a plain non-negative matrix factorization like `NNMF_mult` but trained with SGD and with the option of regularization. The factors then have to account for the overall level of the ratings themselves. Defaults to True.
-            temporal_reg (float, optional): for time-series data whose items are equally spaced time-points. Penalizes changes in the item factors (and item biases) from one time-point to the next, so neighbouring time-points get similar predictions; larger values give smoother predictions. This is an alternative to `dilate_by_nsamples` that does not create extra training data, and it also fills in time-points that no user rated by interpolating between their neighbours. Unlike `BPMF(temporal_order=...)`, which learns how much to smooth, the amount here is fixed by this value and has to be chosen, e.g. by comparing held-out error across a few values spanning several orders of magnitude. Useful values depend on the rating scale and the learning rate: with the default learning rate, values around 1000 work well for ratings on a 0-100 scale. Defaults to 0.0 which treats items as exchangeable.
+            temporal_reg (float, optional): for time-series data whose items are equally spaced time-points. Penalizes changes in the item factors (and item biases) from one time-point to the next, so neighbouring time-points get similar predictions; larger values give smoother predictions. This is an alternative to `dilate_by_nsamples` that does not create extra training data, and it also fills in time-points that no user rated by interpolating between their neighbours. Unlike `BPMF(temporal_order=...)`, which learns how much to smooth, the amount here is fixed by this value and has to be chosen, e.g. by comparing held-out error across a few values spanning several orders of magnitude. Useful values depend on the rating scale, the learning rate and how sparse the ratings are: with the default learning rate and ratings on a 0-100 scale, values from around 1000 (half of time-points rated) to several hundred thousand (a few percent rated) have worked best. Defaults to 0.0 which treats items as exchangeable.
+            temporal_order (int, optional): what `temporal_reg` penalizes. 1 penalizes changes between neighbouring time-points, which pulls trajectories toward being flat. 2 penalizes changes in the *rate* of change, which pulls them toward straight lines and so leaves steady trends alone. The same `temporal_reg` smooths much less with 2 than with 1, so it needs a larger value. Defaults to 1.
+            validation_fraction (float, optional): turns on early stopping. This fraction of the observed ratings is set aside, the model is trained on the rest, and the error on the set-aside ratings is tracked after every iteration to find how long to train for before the model starts fitting noise. The model is then trained again on *all* of the observed ratings for that many iterations. The tracked error is saved in `.validation_history` and the number of iterations chosen in `.best_iteration`. Training is only cut short when the set-aside error gets clearly worse (more than 2% above its lowest value for `patience` iterations in a row), so a fit that keeps improving slowly runs for all `n_iterations`. Costs up to twice as long as a plain fit. Defaults to None which trains until the training error converges or `n_iterations` is reached.
+            patience (int, optional): how many iterations in a row a stopping criterion has to be met before training stops. Applies to `tol` and to early stopping. Defaults to 5.
         """
 
         # Call parent fit which acts as a guard for non-masked data
         super().fit()
 
+        self._warn_unused_fit_kwargs(kwargs)
+
         # initialize variables
         n_users, n_items = self.data.shape
-
-        if (
-            isinstance(n_factors, int) and (n_factors > n_items and n_factors > n_users)
-        ) or isinstance(n_factors, np.floating):
-            raise TypeError("n_factors must be an integer < number of items and users")
-        if n_factors is not None and n_factors < 1:
-            raise ValueError("n_factors must be at least 1")
+        self._check_n_factors(n_factors, n_users, n_items)
         if not isinstance(n_iterations, (int, np.integer)) or n_iterations < 1:
             raise ValueError("n_iterations must be an integer of at least 1")
         if not np.isfinite(temporal_reg) or temporal_reg < 0:
             raise ValueError("temporal_reg must be a non-negative number")
+        if temporal_order not in (1, 2):
+            raise ValueError("temporal_order must be 1 or 2")
+        if not isinstance(patience, (int, np.integer)) or patience < 1:
+            raise ValueError("patience must be an integer of at least 1")
+        if validation_fraction is not None and not 0 < validation_fraction < 1:
+            raise ValueError("validation_fraction must be between 0 and 1")
 
         if n_factors is None:
             n_factors = min([n_users, n_items])
@@ -515,82 +548,157 @@ class NNMF_sgd(BaseNMF):
         self.user_bias_reg = user_bias_reg
         self.use_bias = use_bias
         self.temporal_reg = temporal_reg
+        self.temporal_order = temporal_order
         self.error_history = []
 
         # Perform dilation if requested
         self.dilate_mask(n_samples=dilate_by_nsamples)
 
-        # Get the training ratings and their indices; np.nonzero returns a tuple of row and column indices that when iterated over simultaneosly yield the [row_index, col_index] of each training observation, and ratings is aligned with them
+        def training_cells(frame):
+            """Row indices, column indices and values of the non-missing cells; np.nonzero returns row and column indices that when iterated over simultaneosly yield the [row_index, col_index] of each training observation, and the values are aligned with them"""
+            values = frame.to_numpy(dtype=np.float64)
+            rows, cols = np.nonzero(~np.isnan(values))
+            return rows, cols, values[rows, cols]
+
         # The training cells are read off masked_data itself (which respects dilation) rather than the mask. masked_data is built by aligning the mask to the data by label, so its non-missing cells are the training set even if the mask's rows or columns are in a different order to the data's
-        X = self.masked_data.to_numpy(dtype=np.float64)
-        row_indices, col_indices = np.nonzero(~np.isnan(X))
-        ratings = X[row_indices, col_indices]
+        row_indices, col_indices, ratings = training_cells(self.masked_data)
         if len(ratings) == 0:
             raise ValueError("There are no observed ratings to fit the model to")
 
-        # Initialize global, user, and item biases and latent vectors. Without biases these all stay at zero
-        # The global bias is the mean of the training ratings, so every rating counts equally however many ratings its item has
-        self.global_bias = ratings.mean() if use_bias else 0.0
-        self.user_bias = np.zeros(n_users)
-        self.item_bias = np.zeros(n_items)
-
-        # Initialize random values oriented these as user x factor, factor x item
-        self.user_vecs = np.abs(
+        # Random starting values for the factors, oriented user x factor and item x factor. The kernel works on one contiguous row of factors per user and per item
+        init_user_vecs = np.abs(
             self.random_state.normal(scale=1.0 / n_factors, size=(n_users, n_factors))
         )
-        self.item_vecs = np.abs(
-            self.random_state.normal(scale=1.0 / n_factors, size=(n_factors, n_items))
+        init_item_vecs = np.ascontiguousarray(
+            np.abs(
+                self.random_state.normal(
+                    scale=1.0 / n_factors, size=(n_factors, n_items)
+                )
+            ).T
         )
-
-        # The kernel works on one contiguous row of factors per user and per item, so give it item x factor
-        item_vecs = np.ascontiguousarray(self.item_vecs.T)
 
         # Generate seed for shuffling within sgd
         seed = self.random_state.randint(np.iinfo(np.int32).max)
+        data_range = self._training_range()
+        no_ratings = np.empty(0, dtype=np.intp), np.empty(0, dtype=np.intp), np.empty(0)
 
-        # Run SGD
-        # Silence numba warning until this issue gets fixed: https://github.com/numba/numba/issues/4585
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", category=NumbaPerformanceWarning)
-            (
-                error_history,
-                converged,
-                error_is_nan,
-                n_iter,
-                delta,
-                norm_rmse,
-                user_bias,
-                user_vecs,
-                item_bias,
-                item_vecs,
-            ) = sgd(
-                ratings,
-                row_indices,
-                col_indices,
+        def run(rows, cols, values, n_iterations, tol, validation=no_ratings):
+            """Train from the starting values on the given ratings"""
+            # Global, user, and item biases. Without biases these all stay at zero
+            # The global bias is the mean of the training ratings, so every rating counts equally however many ratings its item has
+            global_bias = values.mean() if use_bias else 0.0
+            out = sgd(
+                values,
+                rows,
+                cols,
                 seed,
-                self.global_bias,
-                self._training_range(),
-                tol,
-                self.user_bias,
-                self.user_vecs,
-                self.user_bias_reg,
-                self.user_fact_reg,
-                self.item_bias,
-                item_vecs,
-                self.item_bias_reg,
-                self.item_fact_reg,
+                global_bias,
+                data_range,
+                float(tol),
+                np.zeros(n_users),
+                init_user_vecs.copy(),
+                float(user_bias_reg),
+                float(user_fact_reg),
+                np.zeros(n_items),
+                init_item_vecs.copy(),
+                float(item_bias_reg),
+                float(item_fact_reg),
                 n_iterations,
-                learning_rate,
+                float(learning_rate),
                 use_bias,
                 float(temporal_reg),
+                temporal_order,
+                patience,
+                self._validation_tol,
+                validation[2],
+                validation[0],
+                validation[1],
                 verbose,
             )
+            return (global_bias, *out)
+
+        self.validation_history = None
+        self.best_iteration = None
+        stopped_early = False
+        if validation_fraction is not None:
+            # Early stopping. Hold out some of the observed ratings, train on the rest while tracking error on the held-out ones, and note the pass at which that error was lowest
+            # The split is made on the raw observed ratings, before any dilation, so that no copy of a held-out rating is left among the training ratings
+            observed = self.data[self.mask]
+            obs_rows, obs_cols, obs_ratings = training_cells(observed)
+            n_val = int(round(validation_fraction * len(obs_ratings)))
+            if n_val < 1 or n_val >= len(obs_ratings):
+                raise ValueError(
+                    "validation_fraction leaves no ratings to validate on or none to train on"
+                )
+            held_out = self.random_state.permutation(len(obs_ratings))[:n_val]
+            kept = observed.to_numpy(dtype=np.float64, copy=True)
+            kept[obs_rows[held_out], obs_cols[held_out]] = np.nan
+            kept = pd.DataFrame(kept, index=observed.index, columns=observed.columns)
+            if dilate_by_nsamples is not None:
+                kept = kept.apply(
+                    lambda x: self._conv_ts_mean_overlap(
+                        x, n_samples=dilate_by_nsamples
+                    ),
+                    axis=1,
+                    result_type="broadcast",
+                )
+            first = run(
+                *training_cells(kept),
+                n_iterations,
+                tol,
+                validation=(
+                    obs_rows[held_out],
+                    obs_cols[held_out],
+                    obs_ratings[held_out],
+                ),
+            )
+            self.validation_history = first[2]
+            # Only refit if the first stage did not diverge; if it did, the refit below runs as usual and reports it
+            if not first[4]:
+                # The latest pass whose validation error was within the tolerance of the lowest. Later rather than lowest because the error after each pass jitters, so among passes that validation cannot tell apart the lowest is partly luck, and the refit has more ratings to train on than this stage did
+                near_best = self.validation_history <= self.validation_history.min() * (
+                    1 + self._validation_tol
+                )
+                self.best_iteration = int(np.flatnonzero(near_best)[-1]) + 1
+                stopped_early = bool(first[3])
+                # Then train on *all* of the observed ratings for that many passes, so the held-out ratings are not wasted
+                n_iterations, tol = self.best_iteration, -1.0
+
+        (
+            self.global_bias,
+            error_history,
+            _,
+            converged,
+            error_is_nan,
+            n_iter,
+            delta,
+            norm_rmse,
+            user_bias,
+            user_vecs,
+            item_bias,
+            item_vecs,
+        ) = run(row_indices, col_indices, ratings, n_iterations, tol)
+        converged = bool(converged or stopped_early)
+
         # The kernel checks each error before updating, so an update that overflows on the last ratings it visits is never seen by that check. Catch it here so a diverged fit is always flagged
         if not error_is_nan and not all(
             np.isfinite(arr).all()
             for arr in (user_bias, user_vecs, item_bias, item_vecs)
         ):
             error_is_nan, converged = True, False
+
+        # Users and items with no training ratings are never updated, so they would be left with their random starting values. Give them the average of the trained factors instead, which predicts what the average user (or item) would
+        # With a temporal penalty, items without ratings have already been filled in from their neighbours
+        if not error_is_nan:
+            for vecs, indices, n in [
+                (user_vecs, row_indices, n_users),
+                (item_vecs, col_indices, n_items),
+            ]:
+                unrated = np.bincount(indices, minlength=n) == 0
+                if vecs is item_vecs and temporal_reg > 0:
+                    continue
+                if unrated.any() and not unrated.all():
+                    vecs[unrated] = vecs[~unrated].mean(axis=0)
 
         # Save outputs to model, orienting item factors back to factor x item
         (
@@ -611,7 +719,7 @@ class NNMF_sgd(BaseNMF):
         self._delta = delta
         self._norm_rmse = norm_rmse
         self.converged = converged
-        self.error_is_nan = error_is_nan
+        self.error_is_nan = bool(error_is_nan)
         if verbose:
             if self.converged:
                 print("\n\tCONVERGED!")
@@ -716,16 +824,10 @@ class BPMF(BaseNMF):
 
         # Call parent fit which acts as a guard for non-masked data
         super().fit()
+        self._warn_unused_fit_kwargs(kwargs)
 
         n_users, n_items = self.data.shape
-
-        if isinstance(n_factors, (float, np.floating)) or (
-            isinstance(n_factors, (int, np.integer))
-            and (n_factors < 1 or (n_factors > n_items and n_factors > n_users))
-        ):
-            raise TypeError(
-                "n_factors must be a positive integer < number of items and users"
-            )
+        self._check_n_factors(n_factors, n_users, n_items)
         for name, value in [
             ("n_samples", n_samples),
             ("burn_in", burn_in),
@@ -1047,16 +1149,11 @@ class BPTF(BPMF):
         if dilate_by_nsamples is not None:
             raise NotImplementedError("BPTF does not support dilation")
 
+        self._warn_unused_fit_kwargs(kwargs)
+
         n_users, n_contexts, n_items = self.n_users, self.n_contexts, self.n_items
         self.temporal_order = temporal_order
-
-        if isinstance(n_factors, (float, np.floating)) or (
-            isinstance(n_factors, (int, np.integer))
-            and (n_factors < 1 or (n_factors > n_items and n_factors > n_users))
-        ):
-            raise TypeError(
-                "n_factors must be a positive integer < number of items and users"
-            )
+        self._check_n_factors(n_factors, n_users, n_items)
         for name, value in [
             ("n_samples", n_samples),
             ("burn_in", burn_in),

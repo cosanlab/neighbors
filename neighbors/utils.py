@@ -6,7 +6,7 @@ import numbers
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from itertools import chain, product
+from itertools import product
 
 import numpy as np
 import pandas as pd
@@ -328,23 +328,31 @@ def split_train_test(
     """
 
     random_state = check_random_state(random_state)
-    flat = flatten_dataframe(data)
+    values = data.to_numpy(dtype=np.float64).ravel()
+    # Shuffle the positions of the cells rather than the cells themselves. This makes the same random draws as shuffling an array with one row per cell, so a given random_state gives the same folds as it always has
+    order = np.arange(len(values))
     if shuffle:
-        random_state.shuffle(flat)
+        random_state.shuffle(order)
+
+    def to_frame(flat_values):
+        return pd.DataFrame(
+            flat_values.reshape(data.shape), index=data.index, columns=data.columns
+        )
+
     start, stop = 0, 0
     for fold in range(n_folds):
         start = stop
-        stop += len(flat) // n_folds
-        if fold < len(flat) % n_folds:
+        stop += len(values) // n_folds
+        if fold < len(values) % n_folds:
             stop += 1
 
-        train = np.array([elem for elem in chain(flat[:start], flat[stop:])])
-        test = np.array([elem for elem in flat[start:stop]])
+        test_cells = order[start:stop]
+        train = values.copy()
+        train[test_cells] = np.nan
+        test = np.full(len(values), np.nan)
+        test[test_cells] = values[test_cells]
 
-        yield (
-            unflatten_dataframe(train, like_dataframe=data),
-            unflatten_dataframe(test, like_dataframe=data),
-        )
+        yield to_frame(train), to_frame(test)
 
 
 def estimate_performance(
