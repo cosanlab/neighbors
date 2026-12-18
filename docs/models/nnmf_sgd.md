@@ -198,4 +198,4 @@ Values are root mean squared error on the held-out ratings, computed per rater a
 - Funk, S. (2006). [Netflix update: Try this at home](https://sifter.org/~simon/journal/20061211.html).
 - Koren, Y., Bell, R., & Volinsky, C. (2009). Matrix factorization techniques for recommender systems. *Computer*, 42(8), 30–37.
 - Yu, H.-F., Rao, N., & Dhillon, I. S. (2016). Temporal regularized matrix factorization for high-dimensional time series prediction. *Advances in Neural Information Processing Systems*, 29.
-- Jolly, E., et al. (2022). Recovering individual emotional states from sparse ratings using collaborative filtering. *Affective Science*.
+- Jolly, E., Farrens, M., Greenstein, N., Eisenbarth, H., Reddan, M. C., Andrews, E., ... & Chang, L. J. (2022). Recovering individual emotional states from sparse ratings using collaborative filtering. *Affective Science*, 3(4), 799–817.
